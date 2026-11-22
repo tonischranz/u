@@ -16,8 +16,13 @@ import (
 const (
 	unicodeURL = "https://unicode.org/Public/UCD/latest/ucd/UnicodeData.txt"
 	localFile  = "UnicodeData.txt"
-	listenAddr = ":8080"
+	listenAddr = ":2692"
 )
+
+var allowedOrigins = map[string]struct{}{
+	"https://tsd.life":       {},
+	"http://localhost:5173": {},
+}
 
 type UnicodeChar struct {
 	CodePoint string `json:"codePoint"`
@@ -40,11 +45,38 @@ func main() {
 	}
 	log.Printf("Loaded %d Unicode characters into memory.", len(characters))
 
-	http.HandleFunc("/", handleIndex)
-	http.HandleFunc("/search", handleSearch)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", handleIndex)
+	mux.HandleFunc("/search", handleSearch)
 
 	log.Printf("Server listening on http://localhost%s", listenAddr)
-	log.Fatal(http.ListenAndServe(listenAddr, nil))
+	log.Fatal(http.ListenAndServe(listenAddr, corsMiddleware(mux)))
+}
+
+func corsMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Add("Vary", "Origin")
+
+		origin := r.Header.Get("Origin")
+		_, allowed := allowedOrigins[origin]
+		if allowed {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+		}
+
+		if r.Method == http.MethodOptions {
+			if !allowed {
+				http.Error(w, "origin not allowed", http.StatusForbidden)
+				return
+			}
+
+			w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }
 
 func ensureFileExists(filepath, url string) error {
@@ -166,7 +198,7 @@ const htmlTemplate = `<!DOCTYPE html>
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>&#x2692; - U+ --</title>
+	<title>| &#x2692; | U+</title>
 	<style>
 		@import url('https://fonts.googleapis.com/css2?family=Noto+Sans');
 	 	@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Mono');
@@ -188,7 +220,7 @@ const htmlTemplate = `<!DOCTYPE html>
 	</style>
 </head>
 <body>
-	<h1>U+ - &#x1F9D4;&#x1cdf; --&#x1cdf;&#x1F9D4;</h1>
+	<h1>U+</h1>
 	<input type="text" id="search" placeholder="Search by name or code point (e.g., SNOWMAN, ARROW, U+1F600)..." autofocus>
 	<table>
 		<thead>

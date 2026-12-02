@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>| &#x2692; | U+</title>
+	<style>
+		@import url('https://fonts.googleapis.com/css2?family=Noto+Sans');
+	 	@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Mono');
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap');
+
+		body { font-family: "Noto Sans", "Noto Color Emoji"; max-width: 72rem; margin: 2rem auto; padding: 0 1rem; background-color: #111; color: #eee; }
+		input { width: 100%; padding: 12px; font-size: 16px; border: 2px solid #ccc; border-radius: 6px; box-sizing: border-box; background-color: #7772; color: #ddd; }
+		input:focus { outline: none; border-color: #0066cc; }
+		table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
+		th, td { text-align: left; padding: 10px; border-bottom: 1px solid #eee; }
+		.glyph { font-size: 1.6rem; text-align: center; width: 60px; }
+		.code { font-family: monospace; color: #777; width: 100px; }
+		.cat { font-family: monospace; color: #888; width: 60px; }
+		#json-output { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; background-color: #7772; border-radius: 6px; }
+
+		@media (prefers-color-scheme: light) {
+			body { background-color: #eee; color: #111; }
+			input { border-color: #ccc; color: #333; }
+		}
+		.green { color: #080; }
+	</style>
+</head>
+<body>
+	<h1>U+ <span class="green">++</span> 🙈</h1>
+	<input type="text" id="search" placeholder="Search by name or code point (e.g., SNOWMAN, ARROW, U+1F600)..." autofocus>
+	<pre id="json-output" hidden></pre>
+	<table>
+		<thead>
+			<tr>
+				<th>Char</th>
+				<th>Code</th>
+				<th>Name</th>
+				<th>Cat</th>
+			</tr>
+		</thead>
+		<tbody id="results"></tbody>
+	</table>
+
+	<script>
+		const input = document.getElementById('search');
+		const tbody = document.getElementById('results');
+		const jsonOutput = document.getElementById('json-output');
+		const table = tbody.closest('table');
+		let timeout = null;
+		let requestId = 0;
+
+		function parseJSON(value) {
+			try {
+				const parsed = JSON.parse(value);
+				if (parsed !== null && typeof parsed === 'object') return parsed;
+			} catch (error) {
+				if (!(error instanceof SyntaxError)) throw error;
+			}
+
+			const encoded = value.replace(/\s/g, '');
+			if (!/^[A-Za-z0-9+/_-]*={0,2}$/.test(encoded)) return null;
+			const unpadded = encoded.replace(/=+$/, '');
+			if (unpadded.length % 4 === 1) return null;
+			const base64 = unpadded.replace(/-/g, '+').replace(/_/g, '/')
+				.padEnd(Math.ceil(unpadded.length / 4) * 4, '=');
+
+			try {
+				const binary = atob(base64);
+				const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+				const parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+				return parsed !== null && typeof parsed === 'object' ? parsed : null;
+			} catch (error) {
+				if (error instanceof DOMException || error instanceof TypeError || error instanceof SyntaxError) return null;
+				throw error;
+			}
+		}
+
+		input.addEventListener('input', () => {
+			clearTimeout(timeout);
+			const currentRequestId = ++requestId;
+			timeout = setTimeout(async () => {
+				const q = input.value.trim();
+				if (!q) {
+					tbody.innerHTML = '';
+					jsonOutput.hidden = true;
+					table.hidden = false;
+					return;
+				}
+				const parsed = parseJSON(q);
+				if (parsed !== null) {
+					jsonOutput.textContent = JSON.stringify(parsed, null, 2);
+					jsonOutput.hidden = false;
+					table.hidden = true;
+					return;
+				}
+				jsonOutput.hidden = true;
+				table.hidden = false;
+				const res = await fetch('/search?q=' + encodeURIComponent(q));
+				if (currentRequestId !== requestId) return;
+				const data = await res.json();
+				if (currentRequestId !== requestId) return;
+				tbody.innerHTML = (data || []).map(item => 
+					'<tr>' +
+						'<td class="glyph">' + (item.char || '—') + '</td>' +
+						'<td class="code">' + item.codePoint + '</td>' +
+						'<td>' + item.name + '</td>' +
+						'<td class="cat">' + item.category + '</td>' +
+					'</tr>'
+				).join('');
+			}, 150);
+		});
+	</script>
+</body>
+</html>

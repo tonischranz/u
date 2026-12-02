@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	_ "embed"
 	"fmt"
 	"html/template"
 	"io"
@@ -20,7 +21,7 @@ const (
 )
 
 var allowedOrigins = map[string]struct{}{
-	"https://tsd.life":       {},
+	"https://tsd.life":      {},
 	"http://localhost:5173": {},
 }
 
@@ -177,7 +178,7 @@ func handleSearch(w http.ResponseWriter, r *http.Request) {
 			}
 			if match {
 				results = append(results, c)
-				if len(results) >= 100 { // Cap results for fast rendering
+				if len(results) >= 1024 { // Cap results for fast rendering
 					break
 				}
 			}
@@ -193,69 +194,5 @@ func handleIndex(w http.ResponseWriter, r *http.Request) {
 	tmpl.Execute(w, nil)
 }
 
-const htmlTemplate = `<!DOCTYPE html>
-<html lang="en">
-<head>
-	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>| &#x2692; | U+</title>
-	<style>
-		@import url('https://fonts.googleapis.com/css2?family=Noto+Sans');
-	 	@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Mono');
-        @import url('https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap');
-
-		body { font-family: "Noto Sans", "Noto Color Emoji"; max-width: 72rem; margin: 2rem auto; padding: 0 1rem; background-color: #111; color: #eee; }
-		input { width: 100%; padding: 12px; font-size: 16px; border: 2px solid #ccc; border-radius: 6px; box-sizing: border-box; background-color: #7772; color: #ddd; }
-		input:focus { outline: none; border-color: #0066cc; }
-		table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
-		th, td { text-align: left; padding: 10px; border-bottom: 1px solid #eee; }
-		.glyph { font-size: 1.6rem; text-align: center; width: 60px; }
-		.code { font-family: monospace; color: #777; width: 100px; }
-		.cat { font-family: monospace; color: #888; width: 60px; }
-
-		@media (prefers-color-scheme: light) {
-			body { background-color: #eee; color: #111; }
-			input { border-color: #ccc; color: #333; }
-		}
-	</style>
-</head>
-<body>
-	<h1>U+</h1>
-	<input type="text" id="search" placeholder="Search by name or code point (e.g., SNOWMAN, ARROW, U+1F600)..." autofocus>
-	<table>
-		<thead>
-			<tr>
-				<th>Char</th>
-				<th>Code</th>
-				<th>Name</th>
-				<th>Cat</th>
-			</tr>
-		</thead>
-		<tbody id="results"></tbody>
-	</table>
-
-	<script>
-		const input = document.getElementById('search');
-		const tbody = document.getElementById('results');
-		let timeout = null;
-
-		input.addEventListener('input', () => {
-			clearTimeout(timeout);
-			timeout = setTimeout(async () => {
-				const q = input.value.trim();
-				if (!q) { tbody.innerHTML = ''; return; }
-				const res = await fetch('/search?q=' + encodeURIComponent(q));
-				const data = await res.json();
-				tbody.innerHTML = (data || []).map(item => 
-					'<tr>' +
-						'<td class="glyph">' + (item.char || '—') + '</td>' +
-						'<td class="code">' + item.codePoint + '</td>' +
-						'<td>' + item.name + '</td>' +
-						'<td class="cat">' + item.category + '</td>' +
-					'</tr>'
-				).join('');
-			}, 150);
-		});
-	</script>
-</body>
-</html>`
+//go:embed templates/index.html
+var htmlTemplate string

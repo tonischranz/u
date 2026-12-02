@@ -3,6 +3,9 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -77,5 +80,51 @@ func TestCORSMiddleware(t *testing.T) {
 				t.Errorf("next handler called = %t, want %t", nextCalled, tt.wantNextHandlerCall)
 			}
 		})
+	}
+}
+
+func TestParseUnicodeAnnotations(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "annotations.xml")
+	data := `<ldml><annotations>
+		<annotation cp="☃">neige | snow</annotation>
+		<annotation cp="☃" type="tts">bonhomme de neige</annotation>
+		<annotation cp="☃️">emoji avec variation selector</annotation>
+	</annotations></ldml>`
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	annotations, err := parseUnicodeAnnotations(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.TrimSpace(annotations["☃"]), "neige | snow bonhomme de neige"; got != want {
+		t.Errorf("annotation terms = %q, want %q", got, want)
+	}
+	if _, ok := annotations["☃️"]; ok {
+		t.Error("multi-codepoint annotation should not be indexed as a single character")
+	}
+}
+
+func TestHandleSearchMatchesLocalizedAnnotations(t *testing.T) {
+	originalCharacters := characters
+	characters = []UnicodeChar{{
+		CodePoint:  "U+2603",
+		Char:       "☃",
+		Name:       "SNOWMAN",
+		Category:   "So",
+		searchText: "SCHNEEMANN BONHOMME DE NEIGE",
+	}}
+	defer func() { characters = originalCharacters }()
+
+	for _, query := range []string{"SCHNEEMANN", "BONHOMME DE NEIGE"} {
+		rec := httptest.NewRecorder()
+		handleSearch(rec, httptest.NewRequest(http.MethodGet, "/search?q="+strings.ReplaceAll(query, " ", "+"), nil))
+		if rec.Code != http.StatusOK {
+			t.Errorf("query %q returned status %d, want %d", query, rec.Code, http.StatusOK)
+		}
+		if !strings.Contains(rec.Body.String(), `"codePoint":"U+2603"`) {
+			t.Errorf("query %q did not find the annotated character: %s", query, rec.Body.String())
+		}
 	}
 }

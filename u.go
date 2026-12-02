@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"encoding/xml"
 	_ "embed"
 	"fmt"
 	"html/template"
@@ -15,10 +16,14 @@ import (
 )
 
 const (
-	unicodeURL = "https://unicode.org/Public/UCD/latest/ucd/UnicodeData.txt"
-	localFile  = "UnicodeData.txt"
-	listenAddr = ":2692"
+	unicodeURL      = "https://unicode.org/Public/UCD/latest/ucd/UnicodeData.txt"
+	localFile       = "UnicodeData.txt"
+	annotationsURL  = "https://raw.githubusercontent.com/unicode-org/cldr/main/common/annotations/"
+	annotationsFile = "annotations-%s.xml"
+	listenAddr      = ":2692"
 )
+
+var searchLanguages = []string{"en", "de", "fr"}
 
 var allowedOrigins = map[string]struct{}{
 	"https://tsd.life":      {},
@@ -30,6 +35,7 @@ type UnicodeChar struct {
 	Char      string `json:"char"`
 	Name      string `json:"name"`
 	Category  string `json:"category"`
+	searchText string
 }
 
 var characters []UnicodeChar
@@ -45,6 +51,27 @@ func main() {
 		log.Fatalf("Failed to parse UnicodeData.txt: %v", err)
 	}
 	log.Printf("Loaded %d Unicode characters into memory.", len(characters))
+
+	annotations := make(map[string]string)
+	for _, language := range searchLanguages {
+		filename := fmt.Sprintf(annotationsFile, language)
+		url := annotationsURL + language + ".xml"
+		if err := ensureFileExists(filename, url); err != nil {
+			log.Fatalf("Failed to obtain %s annotations: %v", language, err)
+		}
+
+		languageAnnotations, err := parseUnicodeAnnotations(filename)
+		if err != nil {
+			log.Fatalf("Failed to parse %s annotations: %v", language, err)
+		}
+		for char, terms := range languageAnnotations {
+			annotations[char] += " " + strings.ToUpper(terms)
+		}
+	}
+	for i := range characters {
+		characters[i].searchText = annotations[characters[i].Char]
+	}
+	log.Printf("Loaded search annotations for %s.", strings.Join(searchLanguages, ", "))
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", handleIndex)
@@ -162,6 +189,45 @@ func parseUnicodeData(filepath string) ([]UnicodeChar, error) {
 	return list, scanner.Err()
 }
 
+func parseUnicodeAnnotations(filepath string) (map[string]string, error) {
+	file, err := os.Open(filepath)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+
+	annotations := make(map[string]string)
+	decoder := xml.NewDecoder(file)
+	for {
+		token, err := decoder.Token()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+
+		start, ok := token.(xml.StartElement)
+		if !ok || start.Name.Local != "annotation" {
+			continue
+		}
+
+		var annotation struct {
+			Char string `xml:"cp,attr"`
+			Text string `xml:",chardata"`
+		}
+		if err := decoder.DecodeElement(&annotation, &start); err != nil {
+			return nil, err
+		}
+		if len([]rune(annotation.Char)) != 1 {
+			continue
+		}
+		annotations[annotation.Char] += " " + annotation.Text
+	}
+
+	return annotations, nil
+}
+
 func handleSearch(w http.ResponseWriter, r *http.Request) {
 	query := strings.TrimSpace(strings.ToUpper(r.URL.Query().Get("q")))
 	var results []UnicodeChar
@@ -171,7 +237,9 @@ func handleSearch(w http.ResponseWriter, r *http.Request) {
 		for _, c := range characters {
 			match := true
 			for _, term := range terms {
-				if !strings.Contains(c.Name, term) && !strings.Contains(c.CodePoint, term) {
+				if !strings.Contains(c.Name, term) &&
+					!strings.Contains(c.CodePoint, term) &&
+					!strings.Contains(c.searchText, term) {
 					match = false
 					break
 				}

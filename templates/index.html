@@ -18,10 +18,19 @@
 		.code { font-family: monospace; color: #777; width: 100px; }
 		.cat { font-family: monospace; color: #888; width: 60px; }
 		#json-output { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; background-color: #7772; border-radius: 6px; }
+		.glyph-button { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+		.glyph-button:hover, .glyph-button:focus-visible { color: #69aefc; }
+		#character-dialog { width: min(42rem, calc(100% - 2rem)); height: min(42rem, calc(100% - 2rem)); padding: 0; border: 1px solid #555; border-radius: 10px; background: #171717; color: #eee; }
+		#character-dialog::backdrop { background: #000b; }
+		.dialog-header { display: flex; align-items: center; justify-content: space-between; padding: .5rem 1rem; border-bottom: 1px solid #444; }
+		.dialog-header h2 { margin: .5rem 0; font-size: 1.1rem; }
+		#close-details { border: 0; background: none; color: inherit; font-size: 1.5rem; cursor: pointer; }
+		#character-frame { width: 100%; height: calc(100% - 3.5rem); border: 0; }
 
 		@media (prefers-color-scheme: light) {
 			body { background-color: #eee; color: #111; }
 			input { border-color: #ccc; color: #333; }
+			#character-dialog { background: #fff; color: #111; }
 		}
 		.green { color: #080; }
 	</style>
@@ -42,13 +51,32 @@
 		<tbody id="results"></tbody>
 	</table>
 
+	<dialog id="character-dialog" aria-labelledby="dialog-title">
+		<div class="dialog-header">
+			<h2 id="dialog-title">Character details</h2>
+			<button type="button" id="close-details" aria-label="Close character details">&times;</button>
+		</div>
+		<iframe id="character-frame" title="Character details"></iframe>
+	</dialog>
+
 	<script>
 		const input = document.getElementById('search');
 		const tbody = document.getElementById('results');
 		const jsonOutput = document.getElementById('json-output');
 		const table = tbody.closest('table');
+		const characterDialog = document.getElementById('character-dialog');
+		const characterFrame = document.getElementById('character-frame');
 		let timeout = null;
 		let requestId = 0;
+
+		document.getElementById('close-details').addEventListener('click', () => characterDialog.close());
+		characterDialog.addEventListener('close', () => characterFrame.removeAttribute('src'));
+		tbody.addEventListener('click', event => {
+			const button = event.target.closest('.glyph-button');
+			if (!button) return;
+			characterFrame.src = '/character/' + encodeURIComponent(button.dataset.codePoint);
+			characterDialog.showModal();
+		});
 
 		function parseJSON(value) {
 			try {
@@ -100,14 +128,30 @@
 				if (currentRequestId !== requestId) return;
 				const data = await res.json();
 				if (currentRequestId !== requestId) return;
-				tbody.innerHTML = (data || []).map(item => 
-					'<tr>' +
-						'<td class="glyph">' + (item.char || '—') + '</td>' +
-						'<td class="code">' + item.codePoint + '</td>' +
-						'<td>' + item.name + '</td>' +
-						'<td class="cat">' + item.category + '</td>' +
-					'</tr>'
-				).join('');
+				tbody.replaceChildren(...(data || []).map(item => {
+					const row = document.createElement('tr');
+					const glyphCell = document.createElement('td');
+					glyphCell.className = 'glyph';
+					const button = document.createElement('button');
+					button.type = 'button';
+					button.className = 'glyph-button';
+					button.dataset.codePoint = item.codePoint.replace(/^U\+/, '');
+					button.textContent = item.char || '—';
+					button.setAttribute('aria-label', 'View details for ' + item.name);
+					glyphCell.append(button);
+					row.append(glyphCell);
+					for (const [value, className] of [
+						[item.codePoint, 'code'],
+						[item.name, ''],
+						[item.category, 'cat']
+					]) {
+						const cell = document.createElement('td');
+						if (className) cell.className = className;
+						cell.textContent = value;
+						row.append(cell);
+					}
+					return row;
+				}));
 			}, 150);
 		});
 	</script>

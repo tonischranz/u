@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>{{.Character.Name}} ({{.Character.CodePoint}})</title>
+	<style>
+		body { font-family: system-ui, sans-serif; margin: 0; padding: 1.5rem; background: #171717; color: #eee; }
+		main { max-width: 38rem; margin: auto; }
+		.glyph { margin: 0; font-size: 7rem; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
+		h1 { margin: .5rem 0 1.5rem; font-size: 1.5rem; text-align: center; overflow-wrap: anywhere; }
+		dl { margin: 0; }
+		dl div { display: grid; grid-template-columns: minmax(10rem, 1fr) 2fr; gap: 1rem; padding: .8rem 0; border-top: 1px solid #444; }
+		dt { color: #aaa; }
+		dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
+		@media (prefers-color-scheme: light) {
+			body { background: #fff; color: #111; }
+			dl div { border-color: #ddd; }
+			dt { color: #666; }
+		}
+	</style>
+</head>
+<body>
+	<main>
+		<p class="glyph" aria-label="{{.Character.Name}}">{{if .Character.Char}}{{.Character.Char}}{{else}}—{{end}}</p>
+		<h1>{{.Character.Name}}</h1>
+		<dl>
+			<div><dt>Code point</dt><dd>{{.Character.CodePoint}}</dd></div>
+			{{range .Properties}}
+			{{if .Value}}<div><dt>{{.Name}}</dt><dd>{{.Value}}</dd></div>{{end}}
+			{{end}}
+		</dl>
+	</main>
+</body>
+</html>

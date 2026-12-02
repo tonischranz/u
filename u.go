@@ -2,9 +2,9 @@ package main
 
 import (
 	"bufio"
+	_ "embed"
 	"encoding/json"
 	"encoding/xml"
-	_ "embed"
 	"fmt"
 	"html/template"
 	"io"
@@ -31,11 +31,28 @@ var allowedOrigins = map[string]struct{}{
 }
 
 type UnicodeChar struct {
-	CodePoint string `json:"codePoint"`
-	Char      string `json:"char"`
-	Name      string `json:"name"`
-	Category  string `json:"category"`
-	searchText string
+	CodePoint      string `json:"codePoint"`
+	Char           string `json:"char"`
+	Name           string `json:"name"`
+	Category       string `json:"category"`
+	CombiningClass string `json:"-"`
+	BidiClass      string `json:"-"`
+	Decomposition  string `json:"-"`
+	Decimal        string `json:"-"`
+	Digit          string `json:"-"`
+	Numeric        string `json:"-"`
+	BidiMirrored   string `json:"-"`
+	searchText     string
+}
+
+type characterDetailPage struct {
+	Character  UnicodeChar
+	Properties []characterProperty
+}
+
+type characterProperty struct {
+	Name  string
+	Value string
 }
 
 var characters []UnicodeChar
@@ -76,6 +93,7 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", handleIndex)
 	mux.HandleFunc("/search", handleSearch)
+	mux.HandleFunc("GET /character/{codePoint}", handleCharacter)
 
 	log.Printf("Server listening on http://localhost%s", listenAddr)
 	log.Fatal(http.ListenAndServe(listenAddr, corsMiddleware(mux)))
@@ -179,10 +197,17 @@ func parseUnicodeData(filepath string) ([]UnicodeChar, error) {
 		}
 
 		list = append(list, UnicodeChar{
-			CodePoint: "U+" + hexCode,
-			Char:      charStr,
-			Name:      name,
-			Category:  category,
+			CodePoint:      "U+" + hexCode,
+			Char:           charStr,
+			Name:           name,
+			Category:       category,
+			CombiningClass: parts[3],
+			BidiClass:      parts[4],
+			Decomposition:  parts[5],
+			Decimal:        parts[6],
+			Digit:          parts[7],
+			Numeric:        parts[8],
+			BidiMirrored:   parts[9],
 		})
 	}
 
@@ -262,5 +287,46 @@ func handleIndex(w http.ResponseWriter, r *http.Request) {
 	tmpl.Execute(w, nil)
 }
 
+func handleCharacter(w http.ResponseWriter, r *http.Request) {
+	codePoint, err := strconv.ParseUint(r.PathValue("codePoint"), 16, 32)
+	if err != nil {
+		http.Error(w, "invalid code point", http.StatusBadRequest)
+		return
+	}
+
+	codePointName := fmt.Sprintf("U+%04X", codePoint)
+	var character *UnicodeChar
+	for i := range characters {
+		if characters[i].CodePoint == codePointName {
+			character = &characters[i]
+			break
+		}
+	}
+	if character == nil {
+		http.NotFound(w, r)
+		return
+	}
+
+	properties := []characterProperty{
+		{Name: "Category", Value: character.Category},
+		{Name: "Canonical combining class", Value: character.CombiningClass},
+		{Name: "Bidirectional class", Value: character.BidiClass},
+		{Name: "Decomposition", Value: character.Decomposition},
+		{Name: "Decimal value", Value: character.Decimal},
+		{Name: "Digit value", Value: character.Digit},
+		{Name: "Numeric value", Value: character.Numeric},
+		{Name: "Bidirectional mirrored", Value: character.BidiMirrored},
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	tmpl := template.Must(template.New("character").Parse(characterTemplate))
+	if err := tmpl.Execute(w, characterDetailPage{Character: *character, Properties: properties}); err != nil {
+		log.Printf("Failed to render character detail page: %v", err)
+	}
+}
+
 //go:embed templates/index.html
 var htmlTemplate string
+
+//go:embed templates/character.html
+var characterTemplate string

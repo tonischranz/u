@@ -106,6 +106,27 @@ func TestParseUnicodeAnnotations(t *testing.T) {
 	}
 }
 
+func TestParseUnicodeDataIncludesCharacterProperties(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "UnicodeData.txt")
+	data := "2603;SNOWMAN;So;0;ON;;;;;N;;;;;\n"
+	if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	characters, err := parseUnicodeData(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(characters) != 1 {
+		t.Fatalf("parsed %d characters, want 1", len(characters))
+	}
+	character := characters[0]
+	if character.CombiningClass != "0" || character.BidiClass != "ON" || character.BidiMirrored != "N" {
+		t.Errorf("parsed properties = (%q, %q, %q), want (%q, %q, %q)",
+			character.CombiningClass, character.BidiClass, character.BidiMirrored, "0", "ON", "N")
+	}
+}
+
 func TestHandleSearchMatchesLocalizedAnnotations(t *testing.T) {
 	originalCharacters := characters
 	characters = []UnicodeChar{{

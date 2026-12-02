@@ -53,7 +53,7 @@
 
 	<dialog id="character-dialog" aria-labelledby="dialog-title">
 		<div class="dialog-header">
-			<h2 id="dialog-title">Character details</h2>
+			<h2 id="dialog-title">- ⚒ -</h2>
 			<button type="button" id="close-details" aria-label="Close character details">&times;</button>
 		</div>
 		<iframe id="character-frame" title="Character details"></iframe>
@@ -128,7 +128,7 @@
 				if (currentRequestId !== requestId) return;
 				const data = await res.json();
 				if (currentRequestId !== requestId) return;
-				tbody.replaceChildren(...(data || []).map(item => {
+				tbody.replaceChildren(...[...(data || [])].reverse().map(item => {
 					const row = document.createElement('tr');
 					const glyphCell = document.createElement('td');
 					glyphCell.className = 'glyph';

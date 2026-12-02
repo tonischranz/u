@@ -27,9 +27,19 @@
 		<dl>
 			<div><dt>Code point</dt><dd>{{.Character.CodePoint}}</dd></div>
 			{{range .Properties}}
-			{{if .Value}}<div><dt>{{.Name}}</dt><dd>{{.Value}}</dd></div>{{end}}
+			<!-- {{if .Value}}<div><dt>{{.Name}}</dt><dd>{{.Value}}</dd></div>{{end}} -->
 			{{end}}
 		</dl>
+		{{if .Annotations}}
+		<section>
+			<!-- <h2>Annotations</h2> -->
+			<dl>
+				{{range .Annotations}}
+				<div><dt>{{.Language}}</dt><dd>{{.Terms}}</dd></div>
+				{{end}}
+			</dl>
+		</section>
+		{{end}}
 	</main>
 </body>
 </html>

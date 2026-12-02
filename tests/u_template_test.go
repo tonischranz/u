@@ -29,10 +29,15 @@ func TestHandleIndexServesEmbeddedTemplate(t *testing.T) {
 func TestHandleCharacterServesUnicodeDetails(t *testing.T) {
 	originalCharacters := characters
 	characters = []UnicodeChar{{
-		CodePoint:      "U+2603",
-		Char:           "☃",
-		Name:           "SNOWMAN",
-		Category:       "So",
+		CodePoint: "U+2603",
+		Char:      "☃",
+		Name:      "SNOWMAN",
+		Category:  "So",
+		Annotations: []characterAnnotation{
+			{Language: "en", Terms: "snowman"},
+			{Language: "de", Terms: "Schneemann"},
+			{Language: "fr", Terms: "bonhomme de neige"},
+		},
 		CombiningClass: "0",
 		BidiClass:      "ON",
 	}}
@@ -46,7 +51,18 @@ func TestHandleCharacterServesUnicodeDetails(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	for _, want := range []string{"SNOWMAN", "2603", "Canonical combining class", "Bidirectional class"} {
+	for _, want := range []string{
+		"SNOWMAN",
+		"2603",
+		"Canonical combining class",
+		"Bidirectional class",
+		"en",
+		"snowman",
+		"de",
+		"Schneemann",
+		"fr",
+		"bonhomme de neige",
+	} {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Errorf("detail page does not contain %q", want)
 		}

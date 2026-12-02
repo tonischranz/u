@@ -31,23 +31,30 @@ var allowedOrigins = map[string]struct{}{
 }
 
 type UnicodeChar struct {
-	CodePoint      string `json:"codePoint"`
-	Char           string `json:"char"`
-	Name           string `json:"name"`
-	Category       string `json:"category"`
-	CombiningClass string `json:"-"`
-	BidiClass      string `json:"-"`
-	Decomposition  string `json:"-"`
-	Decimal        string `json:"-"`
-	Digit          string `json:"-"`
-	Numeric        string `json:"-"`
-	BidiMirrored   string `json:"-"`
+	CodePoint      string                `json:"codePoint"`
+	Char           string                `json:"char"`
+	Name           string                `json:"name"`
+	Category       string                `json:"category"`
+	Annotations    []characterAnnotation `json:"-"`
+	CombiningClass string                `json:"-"`
+	BidiClass      string                `json:"-"`
+	Decomposition  string                `json:"-"`
+	Decimal        string                `json:"-"`
+	Digit          string                `json:"-"`
+	Numeric        string                `json:"-"`
+	BidiMirrored   string                `json:"-"`
 	searchText     string
 }
 
+type characterAnnotation struct {
+	Language string
+	Terms    string
+}
+
 type characterDetailPage struct {
-	Character  UnicodeChar
-	Properties []characterProperty
+	Character   UnicodeChar
+	Properties  []characterProperty
+	Annotations []characterAnnotation
 }
 
 type characterProperty struct {
@@ -69,7 +76,7 @@ func main() {
 	}
 	log.Printf("Loaded %d Unicode characters into memory.", len(characters))
 
-	annotations := make(map[string]string)
+	annotations := make(map[string]map[string]string)
 	for _, language := range searchLanguages {
 		filename := fmt.Sprintf(annotationsFile, language)
 		url := annotationsURL + language + ".xml"
@@ -81,13 +88,9 @@ func main() {
 		if err != nil {
 			log.Fatalf("Failed to parse %s annotations: %v", language, err)
 		}
-		for char, terms := range languageAnnotations {
-			annotations[char] += " " + strings.ToUpper(terms)
-		}
+		annotations[language] = languageAnnotations
 	}
-	for i := range characters {
-		characters[i].searchText = annotations[characters[i].Char]
-	}
+	applyCharacterAnnotations(characters, annotations)
 	log.Printf("Loaded search annotations for %s.", strings.Join(searchLanguages, ", "))
 
 	mux := http.NewServeMux()
@@ -253,6 +256,25 @@ func parseUnicodeAnnotations(filepath string) (map[string]string, error) {
 	return annotations, nil
 }
 
+func applyCharacterAnnotations(characters []UnicodeChar, annotations map[string]map[string]string) {
+	for i := range characters {
+		characters[i].Annotations = nil
+		var searchText strings.Builder
+		for _, language := range searchLanguages {
+			terms := annotations[language][characters[i].Char]
+			searchText.WriteString(" " + strings.ToUpper(terms))
+			displayTerms := strings.TrimSpace(terms)
+			if displayTerms != "" {
+				characters[i].Annotations = append(characters[i].Annotations, characterAnnotation{
+					Language: language,
+					Terms:    displayTerms,
+				})
+			}
+		}
+		characters[i].searchText = searchText.String()
+	}
+}
+
 func handleSearch(w http.ResponseWriter, r *http.Request) {
 	query := strings.TrimSpace(strings.ToUpper(r.URL.Query().Get("q")))
 	var results []UnicodeChar
@@ -320,7 +342,11 @@ func handleCharacter(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	tmpl := template.Must(template.New("character").Parse(characterTemplate))
-	if err := tmpl.Execute(w, characterDetailPage{Character: *character, Properties: properties}); err != nil {
+	if err := tmpl.Execute(w, characterDetailPage{
+		Character:   *character,
+		Properties:  properties,
+		Annotations: character.Annotations,
+	}); err != nil {
 		log.Printf("Failed to render character detail page: %v", err)
 	}
 }

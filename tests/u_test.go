@@ -127,6 +127,29 @@ func TestParseUnicodeDataIncludesCharacterProperties(t *testing.T) {
 	}
 }
 
+func TestApplyCharacterAnnotationsPreservesEachLanguage(t *testing.T) {
+	characters := []UnicodeChar{{Char: "☃"}}
+	annotations := map[string]map[string]string{
+		"en": {"☃": " snowman"},
+		"de": {"☃": " Schneemann"},
+		"fr": {"☃": " bonhomme de neige"},
+	}
+
+	applyCharacterAnnotations(characters, annotations)
+
+	if got, want := len(characters[0].Annotations), len(searchLanguages); got != want {
+		t.Fatalf("got %d language annotations, want %d", got, want)
+	}
+	for i, language := range searchLanguages {
+		if got := characters[0].Annotations[i].Language; got != language {
+			t.Errorf("annotation %d language = %q, want %q", i, got, language)
+		}
+	}
+	if got, want := characters[0].searchText, "  SNOWMAN  SCHNEEMANN  BONHOMME DE NEIGE"; got != want {
+		t.Errorf("search text = %q, want %q", got, want)
+	}
+}
+
 func TestHandleSearchMatchesLocalizedAnnotations(t *testing.T) {
 	originalCharacters := characters
 	characters = []UnicodeChar{{

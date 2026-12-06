@@ -286,7 +286,8 @@ func handleSearch(w http.ResponseWriter, r *http.Request) {
 			for _, term := range terms {
 				if !strings.Contains(c.Name, term) &&
 					!strings.Contains(c.CodePoint, term) &&
-					!strings.Contains(c.searchText, term) {
+					!strings.Contains(c.searchText, term) &&
+					!strings.Contains(c.Char, term) {
 					match = false
 					break
 				}

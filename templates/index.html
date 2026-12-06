@@ -164,13 +164,17 @@ type/paste
 					const row = document.createElement('tr');
 					const glyphCell = document.createElement('td');
 					glyphCell.className = 'glyph';
-					const button = document.createElement('button');
-					button.type = 'button';
-					button.className = 'glyph-button';
-					button.dataset.codePoint = item.codePoint.replace(/^U\+/, '');
-					button.textContent = item.char || '—';
-					button.setAttribute('aria-label', 'View details for ' + item.name);
-					glyphCell.append(button);
+					if (item.codePoint.includes(' ')) {
+						glyphCell.textContent = item.char || '—';
+					} else {
+						const button = document.createElement('button');
+						button.type = 'button';
+						button.className = 'glyph-button';
+						button.dataset.codePoint = item.codePoint.replace(/^U\+/, '');
+						button.textContent = item.char || '—';
+						button.setAttribute('aria-label', 'View details for ' + item.name);
+						glyphCell.append(button);
+					}
 					row.append(glyphCell);
 					for (const [value, className] of [
 						[item.codePoint, 'code'],

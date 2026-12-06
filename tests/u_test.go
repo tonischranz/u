@@ -172,3 +172,51 @@ func TestHandleSearchMatchesLocalizedAnnotations(t *testing.T) {
 		}
 	}
 }
+
+func TestHandleSearchMatchesCharacter(t *testing.T) {
+	originalCharacters := characters
+	characters = []UnicodeChar{{
+		CodePoint: "U+1F600",
+		Char:      "😀",
+		Name:      "GRINNING FACE",
+		Category:  "So",
+	}}
+	defer func() { characters = originalCharacters }()
+
+	rec := httptest.NewRecorder()
+	handleSearch(rec, httptest.NewRequest(http.MethodGet, "/search?q=%F0%9F%98%80", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("returned status %d, want %d", rec.Code, http.StatusOK)
+	}
+	if !strings.Contains(rec.Body.String(), `"codePoint":"U+1F600"`) {
+		t.Errorf("did not find the pasted character: %s", rec.Body.String())
+	}
+}
+
+func TestHandleSearchReturnsFlagForTwoLetters(t *testing.T) {
+	for _, query := range []string{"US", "us"} {
+		t.Run(query, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			handleSearch(rec, httptest.NewRequest(http.MethodGet, "/search?q="+query, nil))
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("returned status %d, want %d", rec.Code, http.StatusOK)
+			}
+			if !strings.Contains(rec.Body.String(), `"char":"🇺🇸"`) {
+				t.Errorf("did not find the US flag result: %s", rec.Body.String())
+			}
+			if !strings.Contains(rec.Body.String(), `"name":"FLAG: US"`) {
+				t.Errorf("did not find the flag name: %s", rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestHandleSearchDoesNotReturnFlagForMixedCase(t *testing.T) {
+	rec := httptest.NewRecorder()
+	handleSearch(rec, httptest.NewRequest(http.MethodGet, "/search?q=uS", nil))
+
+	if strings.Contains(rec.Body.String(), `"name":"FLAG: US"`) {
+		t.Errorf("returned a flag result for mixed-case query: %s", rec.Body.String())
+	}
+}

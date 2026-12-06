@@ -301,8 +301,43 @@ func handleSearch(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if flag, ok := flagSearchResult(strings.TrimSpace(r.URL.Query().Get("q"))); ok {
+		if len(results) >= 1024 {
+			results = results[:1023]
+		}
+		results = append(results, flag)
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(results)
+}
+
+func flagSearchResult(query string) (UnicodeChar, bool) {
+	if len(query) != 2 {
+		return UnicodeChar{}, false
+	}
+
+	first, second := query[0], query[1]
+	switch {
+	case first >= 'A' && first <= 'Z' && second >= 'A' && second <= 'Z':
+		first -= 'A'
+		second -= 'A'
+	case first >= 'a' && first <= 'z' && second >= 'a' && second <= 'z':
+		first -= 'a'
+		second -= 'a'
+	default:
+		return UnicodeChar{}, false
+	}
+
+	firstCodePoint := 0x1F1E6 + int(first)
+	secondCodePoint := 0x1F1E6 + int(second)
+	region := strings.ToUpper(query)
+	return UnicodeChar{
+		CodePoint: fmt.Sprintf("U+%04X U+%04X", firstCodePoint, secondCodePoint),
+		Char:      string(rune(firstCodePoint)) + string(rune(secondCodePoint)),
+		Name:      "FLAG: " + region,
+		Category:  "Emoji flag sequence",
+	}, true
 }
 
 func handleIndex(w http.ResponseWriter, r *http.Request) {

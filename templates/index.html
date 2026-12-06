@@ -104,6 +104,15 @@
 			}
 		}
 
+		function parseJWT(value) {
+			const match = value.match(/^([A-Za-z0-9_-]+={0,2})\.([A-Za-z0-9_-]+={0,2})\.([A-Za-z0-9_-]*={0,2})$/);
+			if (!match) return null;
+			return {
+				header: parseJSON(match[1]),
+				payload: parseJSON(match[2])
+			};
+		}
+
 		input.addEventListener('input', () => {
 			clearTimeout(timeout);
 			const currentRequestId = ++requestId;
@@ -114,6 +123,25 @@
 					jsonOutput.hidden = true;
 					table.hidden = false;
 					return;
+				}
+				const jwt = parseJWT(q);
+				if (jwt !== null) {
+					jsonOutput.textContent = jwt.header !== null && jwt.payload !== null
+						? JSON.stringify({ header: jwt.header, payload: jwt.payload }, null, 2)
+						: 'Invalid JWT: header and payload must be JSON objects.';
+					jsonOutput.hidden = false;
+					table.hidden = true;
+					return;
+				}
+				if (/^\d+$/.test(q)) {
+					const timestamp = Number(q);
+					const date = new Date(timestamp * 1000);
+					if (timestamp >= 100000 && Number.isSafeInteger(timestamp) && !Number.isNaN(date.getTime())) {
+						jsonOutput.textContent = date.toISOString();
+						jsonOutput.hidden = false;
+						table.hidden = true;
+						return;
+					}
 				}
 				const parsed = parseJSON(q);
 				if (parsed !== null) {

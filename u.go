@@ -273,7 +273,8 @@ func applyCharacterAnnotations(characters []UnicodeChar, annotations map[string]
 		var searchText strings.Builder
 		for _, language := range searchLanguages {
 			terms := annotations[language][characters[i].Char]
-			searchText.WriteString(" " + strings.ToUpper(terms))
+			searchText.WriteString(" ")
+			searchText.WriteString(strings.ToUpper(terms))
 			displayTerms := strings.TrimSpace(terms)
 			if displayTerms != "" {
 				characters[i].Annotations = append(characters[i].Annotations, characterAnnotation{

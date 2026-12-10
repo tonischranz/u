@@ -1,0 +1,17 @@
+#!/sbin/openrc-run
+
+description="Unicode character search service"
+
+command="/usr/bin/u"
+command_args="-d ${u_data_dir:-/var/lib/u} -l ${u_listen:-127.0.0.1:2692}"
+command_user="${u_user:-u}:${u_group:-u}"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}.pid"
+
+depend() {
+	need net
+}
+
+start_pre() {
+	checkpath --directory --owner "${u_user:-u}:${u_group:-u}" --mode 0750 "${u_data_dir:-/var/lib/u}"
+}

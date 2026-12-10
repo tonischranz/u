@@ -1,0 +1,33 @@
+PORTNAME=	u
+DISTVERSION=	0.0.1
+DISTVERSIONPREFIX=	v
+CATEGORIES=	www
+
+MAINTAINER=	toni.schranz@gmail.com
+COMMENT=	Unicode character search web service
+WWW=		https://github.com/tonischranz/u
+
+LICENSE=	BSD3CLAUSE
+LICENSE_FILE=	${WRKSRC}/LICENSE
+
+USES=		go:modules
+USE_GITHUB=	yes
+GH_ACCOUNT=	tonischranz
+
+GO_MODULE=	u.tsd.wtf
+GO_TARGET=	.:u
+
+USERS=		u
+GROUPS=		u
+
+PLIST_FILES=	bin/u \
+		etc/rc.d/u
+
+do-install:
+	${INSTALL_PROGRAM} ${GO_WRKDIR_BIN}/u ${STAGEDIR}${PREFIX}/bin/u
+	${INSTALL_SCRIPT} ${WRKSRC}/packaging/freebsd/u ${STAGEDIR}${PREFIX}/etc/rc.d/u
+
+do-test:
+	cd ${WRKSRC} && ${SETENV} ${GO_ENV} ${GO_CMD} test ${GO_TESTFLAGS} ./...
+
+.include <bsd.port.mk>

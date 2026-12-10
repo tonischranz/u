@@ -1,0 +1,43 @@
+# Maintainer: Toni Schranz <toni.schranz@gmail.com>
+pkgname=u
+pkgver=0.0.1
+pkgrel=0
+pkgdesc="Unicode character search web service"
+url="https://github.com/tonischranz/u"
+arch="aarch64 armhf armv7 ppc64le riscv64 s390x x86 x86_64"
+license="BSD-3-Clause"
+makedepends="go"
+pkgusers="u"
+pkggroups="u"
+install="$pkgname.pre-install"
+subpackages="$pkgname-openrc"
+source="$pkgname-$pkgver.tar.gz::https://github.com/tonischranz/u/archive/refs/tags/v$pkgver.tar.gz"
+builddir="$srcdir/$pkgname-$pkgver"
+
+# Run `abuild checksum` after publishing the v$pkgver source tag.
+sha512sums=""
+
+build() {
+	cd "$builddir"
+	go build -trimpath -ldflags "-s -w" -o "$builddir/u" .
+}
+
+check() {
+	cd "$builddir"
+	go test ./...
+}
+
+package() {
+	install -Dm755 "$builddir/u" "$pkgdir/usr/bin/u"
+	install -d -o u -g u -m 0750 "$pkgdir/var/lib/u"
+	install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
+
+openrc() {
+	pkgdesc="$pkgdesc (OpenRC service files)"
+	depends="$pkgname=$pkgver-r$pkgrel"
+	install_if="openrc $pkgname=$pkgver-r$pkgrel"
+
+	install -Dm755 "$builddir/packaging/openrc/u.initd" "$subpkgdir/etc/init.d/u"
+	install -Dm644 "$builddir/packaging/openrc/u.confd" "$subpkgdir/etc/conf.d/u"
+}

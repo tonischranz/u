@@ -5,12 +5,14 @@ import (
 	_ "embed"
 	"encoding/json"
 	"encoding/xml"
+	"flag"
 	"fmt"
 	"html/template"
 	"io"
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -20,7 +22,7 @@ const (
 	localFile       = "UnicodeData.txt"
 	annotationsURL  = "https://raw.githubusercontent.com/unicode-org/cldr/main/common/annotations/"
 	annotationsFile = "annotations-%s.xml"
-	listenAddr      = ":2692"
+	defaultListen   = ":2692"
 )
 
 var searchLanguages = []string{"en", "de", "fr"}
@@ -65,12 +67,21 @@ type characterProperty struct {
 var characters []UnicodeChar
 
 func main() {
-	if err := ensureFileExists(localFile, unicodeURL); err != nil {
+	dataDir := flag.String("d", ".", "directory for Unicode data and annotation files")
+	listenAddr := flag.String("l", defaultListen, "HTTP listen address")
+	flag.Parse()
+
+	if err := os.MkdirAll(*dataDir, 0750); err != nil {
+		log.Fatalf("Failed to create data directory %s: %v", *dataDir, err)
+	}
+
+	unicodeDataPath := filepath.Join(*dataDir, localFile)
+	if err := ensureFileExists(unicodeDataPath, unicodeURL); err != nil {
 		log.Fatalf("Failed to obtain UnicodeData.txt: %v", err)
 	}
 
 	var err error
-	characters, err = parseUnicodeData(localFile)
+	characters, err = parseUnicodeData(unicodeDataPath)
 	if err != nil {
 		log.Fatalf("Failed to parse UnicodeData.txt: %v", err)
 	}
@@ -78,7 +89,7 @@ func main() {
 
 	annotations := make(map[string]map[string]string)
 	for _, language := range searchLanguages {
-		filename := fmt.Sprintf(annotationsFile, language)
+		filename := filepath.Join(*dataDir, fmt.Sprintf(annotationsFile, language))
 		url := annotationsURL + language + ".xml"
 		if err := ensureFileExists(filename, url); err != nil {
 			log.Fatalf("Failed to obtain %s annotations: %v", language, err)
@@ -98,8 +109,8 @@ func main() {
 	mux.HandleFunc("/search", handleSearch)
 	mux.HandleFunc("GET /character/{codePoint}", handleCharacter)
 
-	log.Printf("Server listening on http://localhost%s", listenAddr)
-	log.Fatal(http.ListenAndServe(listenAddr, corsMiddleware(mux)))
+	log.Printf("Server listening on %s", *listenAddr)
+	log.Fatal(http.ListenAndServe(*listenAddr, corsMiddleware(mux)))
 }
 
 func corsMiddleware(next http.Handler) http.Handler {

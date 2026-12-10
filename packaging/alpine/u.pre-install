@@ -1,0 +1,9 @@
+#!/bin/sh
+
+if ! grep -q '^u:' /etc/group; then
+	addgroup -S u
+fi
+
+if ! grep -q '^u:' /etc/passwd; then
+	adduser -S -D -H -h /var/lib/u -s /sbin/nologin -G u -g "Unicode character search service" u
+fi

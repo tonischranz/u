@@ -1,0 +1,4 @@
+u_data_dir="/var/lib/u"
+u_listen="127.0.0.1:2692"
+u_user="u"
+u_group="u"

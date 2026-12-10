@@ -13,12 +13,12 @@
 		input { width: 100%; padding: 12px; font-size: 16px; border: 2px solid #ccc; border-radius: 6px; box-sizing: border-box; background-color: #7772; color: #ddd; }
 		input:focus { outline: none; border-color: #0066cc; }
 		table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
-		th, td { text-align: left; padding: 10px; border-bottom: 1px solid #eee; }
+		th, td { text-align: left; border-bottom: 1px solid #666; }
 		.glyph { font-size: 1.6rem; text-align: center; width: 60px; }
 		.code { font-family: monospace; color: #777; width: 100px; }
 		.cat { font-family: monospace; color: #888; width: 60px; }
 		#json-output { white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; background-color: #7772; border-radius: 6px; }
-		.glyph-button { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+		.glyph-button { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: .25em; }
 		.glyph-button:hover, .glyph-button:focus-visible { color: #69aefc; }
 		#character-dialog { width: min(42rem, calc(100% - 2rem)); height: min(42rem, calc(100% - 2rem)); padding: 0; border: 1px solid #555; border-radius: 10px; background: #171717; color: #eee; }
 		#character-dialog::backdrop { background: #000b; }
@@ -164,17 +164,17 @@ type/paste
 					const row = document.createElement('tr');
 					const glyphCell = document.createElement('td');
 					glyphCell.className = 'glyph';
-					if (item.codePoint.includes(' ')) {
-						glyphCell.textContent = item.char || '—';
-					} else {
+					// if (item.codePoint.includes(' ')) {
+					// 	glyphCell.textContent = item.char || '—';
+					// } else {
 						const button = document.createElement('button');
 						button.type = 'button';
 						button.className = 'glyph-button';
 						button.dataset.codePoint = item.codePoint.replace(/^U\+/, '');
-						button.textContent = item.char || '—';
+						button.textContent = item.codePoint == ' ' ? '-' : item.char || '—';
 						button.setAttribute('aria-label', 'View details for ' + item.name);
 						glyphCell.append(button);
-					}
+					// }
 					row.append(glyphCell);
 					for (const [value, className] of [
 						[item.codePoint, 'code'],

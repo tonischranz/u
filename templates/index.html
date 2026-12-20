@@ -9,7 +9,7 @@
 	 	@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Mono');
         @import url('https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap');
 
-		body { font-family: "Noto Sans", "Noto Color Emoji" ; max-width: 72rem; margin: 2rem auto; padding: 0 1rem; background-color: #111; color: #eee; }
+		body { font-family: "Noto Sans", "Apple Color Emoji", "Noto Color Emoji" ; max-width: 72rem; margin: 2rem auto; padding: 0 1rem; background-color: #111; color: #eee; }
 		input { width: 100%; padding: 12px; font-size: 16px; border: 2px solid #ccc; border-radius: 6px; box-sizing: border-box; background-color: #7772; color: #ddd; }
 		input:focus { outline: none; border-color: #0066cc; }
 		table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
@@ -27,6 +27,10 @@
 		#close-details { border: 0; background: none; color: inherit; font-size: 1.5rem; cursor: pointer; }
 		#character-frame { width: 100%; height: calc(100% - 3.5rem); border: 0; }
 
+		p.wm {position: fixed; right: .25em; bottom: .25em; font-size: 12rem; z-index: -10; color:#000;margin: 0;}
+		h1 a {color: #0a0;}
+
+
 		@media (prefers-color-scheme: light) {
 			body { background-color: #eee; color: #111; }
 			input { border-color: #ccc; color: #333; }
@@ -36,13 +40,23 @@
 	</style>
 </head>
 <body>
-	<h1>U+ <span class="green">++</span> 🐒</h1>
+	<h1>
+		U+ 
+		<span class="green">++</span>
+		<a href="//tsd.wtf">🐒</a>
+	</h1>
 	<input type="text"
 		id="search"
+		autocapitalize="none"
 		placeholder="
-type/paste 
-(neige, arrow, brot, U+1F600, 🐏, {&quot;foo&quot;:&quot;bar&quot;}, eyJhbGciOi.., ... )..." autofocus>
+neige, arrow, brot, (U+)1F600,
+ 🐏, {&quot;foo&quot;:&quot;bar&quot;},
+ eyJhbGciOi..,
+ ..."
+ 		autofocus
+	>
 	<pre id="json-output" hidden></pre>
+	<div id="qr"></div>
 	<table>
 		<thead>
 			<tr>
@@ -63,7 +77,12 @@ type/paste
 		<iframe id="character-frame" title="Character details"></iframe>
 	</dialog>
 
-	<script>
+	<p class="wm">㔛</p>
+
+	<script type="module">
+
+		import {qrSVG} from 'https://esm.run/@toni.schranz/qrsvg';
+
 		const input = document.getElementById('search');
 		const tbody = document.getElementById('results');
 		const jsonOutput = document.getElementById('json-output');
@@ -146,6 +165,12 @@ type/paste
 						table.hidden = true;
 						return;
 					}
+				}
+				if (q.startsWith('http')) {
+					document.getElementById('qr').innerHTML=qrSVG(q);
+				}
+				else {
+					document.getElementById('qr').innerHTML='';
 				}
 				const parsed = parseJSON(q);
 				if (parsed !== null) {

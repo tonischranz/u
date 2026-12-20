@@ -141,6 +141,7 @@ neige, arrow, brot, (U+)1F600,
 			const currentRequestId = ++requestId;
 			timeout = setTimeout(async () => {
 				const q = input.value.trim();
+				document.getElementById('qr').innerHTML='';
 				if (!q) {
 					tbody.innerHTML = '';
 					jsonOutput.hidden = true;
@@ -168,9 +169,7 @@ neige, arrow, brot, (U+)1F600,
 				}
 				if (q.startsWith('http')) {
 					document.getElementById('qr').innerHTML=qrSVG(q);
-				}
-				else {
-					document.getElementById('qr').innerHTML='';
+					return;
 				}
 				const parsed = parseJSON(q);
 				if (parsed !== null) {

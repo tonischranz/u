@@ -12,7 +12,7 @@
         @import url('https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap');
 
 		body { font-family: "Noto Sans", "Apple Color Emoji", "Noto Color Emoji" ; max-width: 72rem; margin: 2rem auto; padding: 0 1rem; background-color: #222; color: #eee; }
-		button {font-family: "Noto Sans", "Apple Color Emoji", "Noto Color Emoji" ; background:none; border: none; padding: none;}
+		button {font-family: "Noto Sans", "Apple Color Emoji", "Noto Color Emoji" ; background:none; border: none; padding: none;color: #06c;}
 		input { width: 100%; padding: 12px; font-size: 16px; border: 2px solid #ccc; border-radius: 6px; box-sizing: border-box; background-color: #7772; color: #ddd; }
 		input:focus { outline: none; border-color: #0066cc; }
 		table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
@@ -37,6 +37,8 @@
 		p.wm a:hover {text-decoration: none;color: #69aefc;}
 		h1 a {color: #0a0;}
 		h1 {padding: .125em; display: flex; justify-content: space-between;}
+
+		input[type=file] {display: none;}
 
 		@media all and (display-mode: standalone) {
 			button { display: none; }
@@ -64,6 +66,10 @@
 
 		#msgs>div { padding:.5em .5em 1.5em; border: medium solid #680; border-bottom-color: #6808; border-right-color: #6808; }
 		#msgs img {width:100%;}
+
+		.actions {display: flex;justify-content: end;}
+		.actions button {font-size: 2em;}
+		
 	</style>
 </head>
 <body>
@@ -90,7 +96,9 @@ ours, boat, baum, (U+)1F600,
 	<div id="msgs"></div>
 	<div id="search" autocapitalize="none" contenteditable autofocus></div>
 
-	<div>
+	<div class="actions">
+		<button class="app" id="pict">📸</button>
+		<input id="files" type="file" multiple />
 		<button class="app" id="add">++</button>
 	</div>
 	<pre id="json-output" hidden></pre>
@@ -128,6 +136,8 @@ ours, boat, baum, (U+)1F600,
 
 		const input = document.getElementById('search');
 		const addb = document.getElementById('add');
+		const files = document.getElementById('files');
+		const pict = document.getElementById('pict');
 		const msgc = document.getElementById('msgs');
 		const tbody = document.getElementById('results');
 		const jsonOutput = document.getElementById('json-output');
@@ -190,6 +200,22 @@ ours, boat, baum, (U+)1F600,
 
 		addb.addEventListener('click', e => {
 			cloneSearch();
+		})
+
+		pict.addEventListener('click', e => {
+			files.click()
+		})
+
+		files.addEventListener('change', e => {
+			console.log('File add', {e})
+			for (let f of e.target.files) {
+				console.log('file', {f});
+				let cln = document.createElement('div');
+				let img = document.createElement('img');
+				cln.appendChild(img);
+				img.src = URL.createObjectURL(f);
+				msgc.appendChild(cln);
+			}
 		})
 
 		input.addEventListener('keydown', e => {

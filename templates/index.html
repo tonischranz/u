@@ -38,8 +38,14 @@
 		h1 a {color: #0a0;}
 		h1 {padding: .125em; display: flex; justify-content: space-between;}
 
-		h1>:last-child {}
-
+		@media all and (display-mode: standalone) {
+			button { display: none; }
+			button.app {display: initial;font-size: 2em;}
+		}
+		@media print {
+			button, #search { display: none; }
+		}
+		
 		@media screen and (min-width:80rem) {
 			p.wm { display:  block;}
 		}
@@ -84,6 +90,9 @@ ours, boat, baum, (U+)1F600,
 	<div id="msgs"></div>
 	<div id="search" autocapitalize="none" contenteditable autofocus></div>
 
+	<div>
+		<button class="app" id="add">++</button>
+	</div>
 	<pre id="json-output" hidden></pre>
 	<div id="qr"></div>
 	<table>
@@ -118,6 +127,7 @@ ours, boat, baum, (U+)1F600,
 		import {qrSVG} from 'https://esm.run/@toni.schranz/qrsvg';
 
 		const input = document.getElementById('search');
+		const addb = document.getElementById('add');
 		const msgc = document.getElementById('msgs');
 		const tbody = document.getElementById('results');
 		const jsonOutput = document.getElementById('json-output');
@@ -177,6 +187,10 @@ ours, boat, baum, (U+)1F600,
 			input.innerHTML = '';
 			msgc.appendChild(cln);
 		}
+
+		addb.addEventListener('click', e => {
+			cloneSearch();
+		})
 
 		input.addEventListener('keydown', e => {
 			console.debug('kd',{e});

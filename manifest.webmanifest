@@ -1,0 +1,17 @@
+{
+  "name": "U+ Unicode Search",
+  "short_name": "U+",
+  "description": "Search Unicode characters and inspect their details.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#222222",
+  "theme_color": "#222222",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -16,6 +17,7 @@ func TestHandleIndexServesEmbeddedTemplate(t *testing.T) {
 	}
 	for _, want := range []string{
 		"<!DOCTYPE html>",
+		`<link rel="manifest" href="/manifest.webmanifest">`,
 		`<tbody id="results"></tbody>`,
 		`<dialog id="character-dialog"`,
 		`/character/`,
@@ -23,6 +25,50 @@ func TestHandleIndexServesEmbeddedTemplate(t *testing.T) {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Errorf("response body does not contain %q", want)
 		}
+	}
+}
+
+func TestManifestAndIconAreServed(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /manifest.webmanifest", handleManifest)
+	mux.HandleFunc("GET /icon.svg", handleIcon)
+
+	manifestRec := httptest.NewRecorder()
+	mux.ServeHTTP(manifestRec, httptest.NewRequest(http.MethodGet, "/manifest.webmanifest", nil))
+	if manifestRec.Code != http.StatusOK {
+		t.Fatalf("manifest status = %d, want %d", manifestRec.Code, http.StatusOK)
+	}
+	if got := manifestRec.Header().Get("Content-Type"); got != "application/manifest+json" {
+		t.Errorf("manifest Content-Type = %q, want application/manifest+json", got)
+	}
+	var manifestData struct {
+		Name        string `json:"name"`
+		Display     string `json:"display"`
+		StartURL    string `json:"start_url"`
+		Icon        []struct {
+			Src string `json:"src"`
+		} `json:"icons"`
+	}
+	if err := json.Unmarshal(manifestRec.Body.Bytes(), &manifestData); err != nil {
+		t.Fatalf("manifest is not valid JSON: %v", err)
+	}
+	if manifestData.Name == "" || manifestData.Display != "standalone" || manifestData.StartURL != "/" {
+		t.Errorf("manifest has unexpected app settings: %+v", manifestData)
+	}
+	if len(manifestData.Icon) != 1 || manifestData.Icon[0].Src != "/icon.svg" {
+		t.Errorf("manifest icons = %+v, want /icon.svg", manifestData.Icon)
+	}
+
+	iconRec := httptest.NewRecorder()
+	mux.ServeHTTP(iconRec, httptest.NewRequest(http.MethodGet, "/icon.svg", nil))
+	if iconRec.Code != http.StatusOK {
+		t.Fatalf("icon status = %d, want %d", iconRec.Code, http.StatusOK)
+	}
+	if got := iconRec.Header().Get("Content-Type"); got != "image/svg+xml" {
+		t.Errorf("icon Content-Type = %q, want image/svg+xml", got)
+	}
+	if !strings.Contains(iconRec.Body.String(), "<svg") {
+		t.Error("icon response is not SVG")
 	}
 }
 

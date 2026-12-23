@@ -106,6 +106,8 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", handleIndex)
+	mux.HandleFunc("GET /manifest.webmanifest", handleManifest)
+	mux.HandleFunc("GET /icon.svg", handleIcon)
 	mux.HandleFunc("/search", handleSearch)
 	mux.HandleFunc("GET /character/{codePoint}", handleCharacter)
 
@@ -357,6 +359,20 @@ func handleIndex(w http.ResponseWriter, r *http.Request) {
 	tmpl.Execute(w, nil)
 }
 
+func handleManifest(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/manifest+json")
+	if _, err := w.Write(manifest); err != nil {
+		log.Printf("Failed to serve PWA manifest: %v", err)
+	}
+}
+
+func handleIcon(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "image/svg+xml")
+	if _, err := w.Write(icon); err != nil {
+		log.Printf("Failed to serve PWA icon: %v", err)
+	}
+}
+
 func handleCharacter(w http.ResponseWriter, r *http.Request) {
 	codePoint, err := strconv.ParseUint(r.PathValue("codePoint"), 16, 32)
 	if err != nil {
@@ -404,3 +420,9 @@ var htmlTemplate string
 
 //go:embed templates/character.html
 var characterTemplate string
+
+//go:embed manifest.webmanifest
+var manifest []byte
+
+//go:embed icon.svg
+var icon []byte

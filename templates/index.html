@@ -12,6 +12,7 @@
         @import url('https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap');
 
 		body { font-family: "Noto Sans", "Apple Color Emoji", "Noto Color Emoji" ; max-width: 72rem; margin: 2rem auto; padding: 0 1rem; background-color: #222; color: #eee; }
+		button {font-family: "Noto Sans", "Apple Color Emoji", "Noto Color Emoji" ; background:none; border: none; padding: none;}
 		input { width: 100%; padding: 12px; font-size: 16px; border: 2px solid #ccc; border-radius: 6px; box-sizing: border-box; background-color: #7772; color: #ddd; }
 		input:focus { outline: none; border-color: #0066cc; }
 		table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
@@ -35,7 +36,9 @@
 		p.wm a:active,
 		p.wm a:hover {text-decoration: none;color: #69aefc;}
 		h1 a {color: #0a0;}
-		h1 {padding: .125em;}
+		h1 {padding: .125em; display: flex; justify-content: space-between;}
+
+		h1>:last-child {}
 
 		@media screen and (min-width:80rem) {
 			p.wm { display:  block;}
@@ -54,13 +57,18 @@
 		#search:empty::before {content:'ours, boat, baum, (U+)1F600, 🐏, {"xy":[0,0]}, eyJhbG.., https://u.tsd.wtf';color: #666;}
 
 		#msgs>div { padding:.5em .5em 1.5em; border: medium solid #680; border-bottom-color: #6808; border-right-color: #6808; }
+		#msgs img {width:100%;}
 	</style>
 </head>
 <body>
 	<h1>
-		U+ 
-		<span class="green">++</span>
-		<a href="//tsd.wtf">🐒</a>
+		<span>
+			U+ 
+			<span class="green">++</span>
+			<a href="//tsd.wtf">🐒</a>
+		</span>
+
+		<button onclick="window.print()">🖨</button>
 	</h1>
 	<!-- <input type="text"
 		id="search"
@@ -97,6 +105,8 @@ ours, boat, baum, (U+)1F600,
 		</div>
 		<iframe id="character-frame" title="Character details"></iframe>
 	</dialog>
+
+	
 
 	<p class="wm">
 		㔛

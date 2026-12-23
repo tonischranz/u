@@ -40,24 +40,7 @@
 
 		input[type=file] {display: none;}
 
-		@media all and (display-mode: standalone) {
-			button { display: none; }
-			button.app {display: initial;font-size: 2em;}
-		}
-		@media print {
-			button, #search { display: none; }
-		}
 		
-		@media screen and (min-width:80rem) {
-			p.wm { display:  block;}
-		}
-
-		@media (prefers-color-scheme: light) {
-			body { background-color: #eee; color: #111; }
-			input { border-color: #ccc; color: #333; }
-			#character-dialog { background: #fff; color: #111; }
-			p.wm {color: #bbb;}
-		}
 		.green { color: #080; }
 		#search { padding:.5em .5em 1.5em; border: medium solid #080; border-bottom-color: #0808; border-right-color: #0808; }
 		#search:focus-visible {outline: none;}
@@ -70,6 +53,25 @@
 		.actions {display: flex;justify-content: end;}
 		.actions button {font-size: 2em;}
 		
+		@media all and (display-mode: standalone) {
+			button { display: none; }
+			button.app {display: initial;font-size: 2em;}
+		}
+		@media print {
+			button, #search { display: none; }
+			#msgs>div { padding:.5em .5em 1.5em; border: none; }
+		}
+		
+		@media screen and (min-width:80rem) {
+			p.wm { display:  block;}
+		}
+
+		@media (prefers-color-scheme: light) {
+			body { background-color: #eee; color: #111; }
+			input { border-color: #ccc; color: #333; }
+			#character-dialog { background: #fff; color: #111; }
+			p.wm {color: #bbb;}
+		}
 	</style>
 </head>
 <body>

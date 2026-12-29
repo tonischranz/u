@@ -16,6 +16,9 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
 )
 
 const (
@@ -425,6 +428,9 @@ func handleCharacter(w http.ResponseWriter, r *http.Request) {
 		}
 		if region, ok := flagRegionCode([]rune(sequenceCharacter.Char)); ok {
 			sequenceCharacter.Name = "FLAG: " + region
+			if countryName := flagCountryName(region); countryName != "" {
+				sequenceCharacter.Name += " (" + countryName + ")"
+			}
 			sequenceCharacter.Category = "Emoji flag sequence"
 		}
 		character = &sequenceCharacter
@@ -463,6 +469,19 @@ func flagRegionCode(sequence []rune) (string, bool) {
 		'A' + sequence[0] - 0x1F1E6,
 		'A' + sequence[1] - 0x1F1E6,
 	}), true
+}
+
+func flagCountryName(regionCode string) string {
+	region, err := language.ParseRegion(regionCode)
+	if err != nil {
+		return ""
+	}
+
+	name := display.English.Regions().Name(region)
+	if name == "Unknown Region" {
+		return ""
+	}
+	return name
 }
 
 //go:embed templates/index.html

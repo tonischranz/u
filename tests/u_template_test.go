@@ -135,7 +135,7 @@ func TestHandleCharacterServesFlagSequences(t *testing.T) {
 	body := html.UnescapeString(rec.Body.String())
 	for _, want := range []string{
 		"🇺🇸",
-		"FLAG: US",
+		"FLAG: US (United States)",
 		"U+1F1FA U+1F1F8",
 		"Sequence components",
 		"REGIONAL INDICATOR SYMBOL LETTER U",
@@ -144,6 +144,23 @@ func TestHandleCharacterServesFlagSequences(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("sequence detail page does not contain %q", want)
 		}
+	}
+}
+
+func TestFlagCountryName(t *testing.T) {
+	for _, test := range []struct {
+		region string
+		want   string
+	}{
+		{region: "US", want: "United States"},
+		{region: "GB", want: "United Kingdom"},
+		{region: "ZZ", want: ""},
+	} {
+		t.Run(test.region, func(t *testing.T) {
+			if got := flagCountryName(test.region); got != test.want {
+				t.Errorf("flagCountryName(%q) = %q, want %q", test.region, got, test.want)
+			}
+		})
 	}
 }
 

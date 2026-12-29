@@ -20,7 +20,10 @@
 		dt { color: #aaa; }
 		dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
 
-		
+		@page {
+			@top-left { content: ''; }
+			@bottom-left { content: ''; }
+		}
 
 		@media print {
 			body { font-family: "Noto Sans", "Apple Color Emoji", "Noto Color Emoji"; margin: 0; padding: 1.5rem; background: #171717; color: #eee; }

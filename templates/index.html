@@ -45,10 +45,12 @@
 		#search { padding:.5em .5em 1.5em; border: medium solid #080; border-bottom-color: #0808; border-right-color: #0808; }
 		#search:focus-visible {outline: none;}
 		#search:focus-within { border: medium solid #0a0; border-bottom-color: #080; border-right-color: #080; }
-		#search:empty::before {content:'ours, boat, baum, (U+)1F600, 🐏, {"xy":[0,0]}, eyJhbG.., https://u.tsd.wtf';color: #666;}
+		#search:empty::before {content:'https://tsd.life|ours|boat|baum|(U+)1F600|🐏|{"xy":[0,0]}|eyJhbG..';color: #666;}
 
-		#msgs>div { padding:.5em .5em 1.5em; border: medium solid #680; border-bottom-color: #6808; border-right-color: #6808; }
+		#msgs>div { padding:.5em .5em 1.5em; border: medium solid #680; border-bottom-color: #6808; border-right-color: #6808; position: relative; }
 		#msgs img {width:100%;}
+
+		#msgs>div>button {position: absolute;top: .25em;right: .125em;}
 
 		.actions {display: flex;justify-content: end;}
 		.actions button {font-size: 2em;}
@@ -61,6 +63,10 @@
 		@media print {
 			button, #search { display: none; }
 			#msgs>div { padding:.5em .5em 1.5em; border: none; }
+		}
+		@page {
+			@top-left { content: ''; }
+			@bottom-left { content: ''; }
 		}
 		
 		@media screen and (min-width:80rem) {
@@ -78,10 +84,13 @@
 <body>
 	<h1>
 		<span>
-			U+ 
-			<span class="green">++</span>
-			<a href="//tsd.wtf">🐒</a>
+			<span contenteditable>
+				U+ 
+				<span class="green">++</span>
+			</span>
+			<a href="//tsd.life">🐒</a>
 		</span>
+		
 
 		<button onclick="window.print()">🖨</button>
 	</h1>
@@ -100,10 +109,11 @@ ours, boat, baum, (U+)1F600,
 	<div id="search" autocapitalize="none" contenteditable autofocus></div>
 
 	<div class="actions">
+		<button class="app" id="add">++</button>
 		<!-- <button>🇬🇦</button> -->
 		<button class="app" id="pict">📸</button>
 		<input id="files" type="file" multiple />
-		<button class="app" id="add">++</button>
+		
 	</div>
 	<pre id="json-output" hidden></pre>
 	<div id="qr"></div>
@@ -131,7 +141,7 @@ ours, boat, baum, (U+)1F600,
 
 	<p class="wm">
 		㔛
-		<a href="https://github.com/tonischranz/u">src</a>
+		<a href="https://github.com/tonischranz/u">+++</a>
 	</p>
 
 	<script type="module">
@@ -199,8 +209,18 @@ ours, boat, baum, (U+)1F600,
 			let cln = document.createElement('div');
 			cln.innerHTML = input.innerHTML;
 			input.innerHTML = '';
+			appendBtn(cln)
 			msgc.appendChild(cln);
 		}
+
+		function appendBtn (to,lbl='❌',action= e => {e.target.parentNode.remove()}) {
+			let delbtn = document.createElement('button');
+			delbtn.innerText = lbl;
+			delbtn.addEventListener('click', action);
+			to.appendChild(delbtn); 
+		}
+
+		function 㔛() {	alert(0) }
 
 		addb.addEventListener('click', e => {
 			cloneSearch();
@@ -218,14 +238,20 @@ ours, boat, baum, (U+)1F600,
 				let img = document.createElement('img');
 				cln.appendChild(img);
 				img.src = URL.createObjectURL(f);
+				appendBtn(cln)
 				msgc.appendChild(cln);
 			}
 		})
 
-		input.addEventListener('keydown', e => {
+		document.addEventListener('keydown', e => {
 			console.debug('kd',{e});
 			if (e.key == 'Enter' && e.ctrlKey) {
 				cloneSearch();
+			}
+			if (e.key.toLocaleLowerCase() === 's' && (e.ctrlKey|e.metaKey)) {
+				e.preventDefault()
+				// cloneSearch();
+				㔛()
 			}
 		})
 

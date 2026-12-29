@@ -44,6 +44,16 @@
 			<!-- {{if .Value}}<div><dt>{{.Name}}</dt><dd>{{.Value}}</dd></div>{{end}} -->
 			{{end}}
 		</dl>
+		{{if .Sequence}}
+		<section>
+			<h2>Sequence components</h2>
+			<dl>
+				{{range .Sequence}}
+				<div><dt>{{.CodePoint}}</dt><dd>{{.Char}} {{.Name}}</dd></div>
+				{{end}}
+			</dl>
+		</section>
+		{{end}}
 		{{if .Annotations}}
 		<section>
 			<!-- <h2>Annotations</h2> -->

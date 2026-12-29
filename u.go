@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 const (
@@ -57,6 +58,7 @@ type characterDetailPage struct {
 	Character   UnicodeChar
 	Properties  []characterProperty
 	Annotations []characterAnnotation
+	Sequence    []UnicodeChar
 }
 
 type characterProperty struct {
@@ -374,23 +376,58 @@ func handleIcon(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleCharacter(w http.ResponseWriter, r *http.Request) {
-	codePoint, err := strconv.ParseUint(r.PathValue("codePoint"), 16, 32)
-	if err != nil {
+	parts := strings.Fields(r.PathValue("codePoint"))
+	if len(parts) == 0 {
 		http.Error(w, "invalid code point", http.StatusBadRequest)
 		return
 	}
 
-	codePointName := fmt.Sprintf("U+%04X", codePoint)
-	var character *UnicodeChar
-	for i := range characters {
-		if characters[i].CodePoint == codePointName {
-			character = &characters[i]
-			break
+	var sequence []UnicodeChar
+	var codePoints []string
+	var glyph strings.Builder
+	var names []string
+	for _, part := range parts {
+		codePoint, err := strconv.ParseUint(strings.TrimPrefix(strings.ToUpper(part), "U+"), 16, 32)
+		if err != nil || !utf8.ValidRune(rune(codePoint)) {
+			http.Error(w, "invalid code point", http.StatusBadRequest)
+			return
 		}
+
+		codePointName := fmt.Sprintf("U+%04X", codePoint)
+		codePoints = append(codePoints, codePointName)
+		var component *UnicodeChar
+		for i := range characters {
+			if characters[i].CodePoint == codePointName {
+				component = &characters[i]
+				break
+			}
+		}
+		if component == nil {
+			http.NotFound(w, r)
+			return
+		}
+
+		sequence = append(sequence, *component)
+		glyph.WriteString(component.Char)
+		names = append(names, component.Name)
 	}
-	if character == nil {
-		http.NotFound(w, r)
-		return
+
+	var character *UnicodeChar
+	if len(sequence) == 1 {
+		character = &sequence[0]
+		sequence = nil
+	} else {
+		sequenceCharacter := UnicodeChar{
+			CodePoint: strings.Join(codePoints, " "),
+			Char:      glyph.String(),
+			Name:      "SEQUENCE: " + strings.Join(names, " + "),
+			Category:  "Unicode sequence",
+		}
+		if region, ok := flagRegionCode([]rune(sequenceCharacter.Char)); ok {
+			sequenceCharacter.Name = "FLAG: " + region
+			sequenceCharacter.Category = "Emoji flag sequence"
+		}
+		character = &sequenceCharacter
 	}
 
 	properties := []characterProperty{
@@ -410,9 +447,22 @@ func handleCharacter(w http.ResponseWriter, r *http.Request) {
 		Character:   *character,
 		Properties:  properties,
 		Annotations: character.Annotations,
+		Sequence:    sequence,
 	}); err != nil {
 		log.Printf("Failed to render character detail page: %v", err)
 	}
+}
+
+func flagRegionCode(sequence []rune) (string, bool) {
+	if len(sequence) != 2 || sequence[0] < 0x1F1E6 || sequence[0] > 0x1F1FF ||
+		sequence[1] < 0x1F1E6 || sequence[1] > 0x1F1FF {
+		return "", false
+	}
+
+	return string([]rune{
+		'A' + sequence[0] - 0x1F1E6,
+		'A' + sequence[1] - 0x1F1E6,
+	}), true
 }
 
 //go:embed templates/index.html

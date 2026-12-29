@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -111,6 +112,37 @@ func TestHandleCharacterServesUnicodeDetails(t *testing.T) {
 	} {
 		if !strings.Contains(rec.Body.String(), want) {
 			t.Errorf("detail page does not contain %q", want)
+		}
+	}
+}
+
+func TestHandleCharacterServesFlagSequences(t *testing.T) {
+	originalCharacters := characters
+	characters = []UnicodeChar{
+		{CodePoint: "U+1F1FA", Char: "🇺", Name: "REGIONAL INDICATOR SYMBOL LETTER U", Category: "So"},
+		{CodePoint: "U+1F1F8", Char: "🇸", Name: "REGIONAL INDICATOR SYMBOL LETTER S", Category: "So"},
+	}
+	defer func() { characters = originalCharacters }()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /character/{codePoint}", handleCharacter)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/character/1F1FA%20U%2B1F1F8", nil))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+	}
+	body := html.UnescapeString(rec.Body.String())
+	for _, want := range []string{
+		"🇺🇸",
+		"FLAG: US",
+		"U+1F1FA U+1F1F8",
+		"Sequence components",
+		"REGIONAL INDICATOR SYMBOL LETTER U",
+		"REGIONAL INDICATOR SYMBOL LETTER S",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("sequence detail page does not contain %q", want)
 		}
 	}
 }

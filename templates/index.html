@@ -191,11 +191,11 @@ ours, boat, baum, (U+)1F600,
 				<option value="openssh">OpenSSH private key</option>
 				<option value="age">Age identity or passphrase</option>
 			</select>
-			<div id="age-credential">
+			<div id="age-credential" hidden>
 				<label for="age-secret">Age identity or passphrase</label>
 				<input id="age-secret" type="password" autocomplete="off" required>
 			</div>
-			<div id="openssh-credential" hidden>
+			<div id="openssh-credential">
 				<label for="openssh-key">OpenSSH private key file (RSA or Ed25519)</label>
 				<input id="openssh-key" type="file">
 				<label for="openssh-passphrase">SSH key passphrase, if encrypted</label>
@@ -302,11 +302,11 @@ ours, boat, baum, (U+)1F600,
 		function requestAgeSecret() {
 			return new Promise(resolve => {
 				ageDialog.returnValue = '';
-				credentialKind.value = 'age';
-				ageCredential.hidden = false;
-				openSSHCredential.hidden = true;
-				ageSecret.required = true;
-				openSSHKey.required = false;
+				credentialKind.value = 'openssh';
+				ageCredential.hidden = true;
+				openSSHCredential.hidden = false;
+				ageSecret.required = false;
+				openSSHKey.required = true;
 				openSSHKey.value = '';
 				openSSHPassphrase.value = '';
 				ageDialog.addEventListener('close', () => {

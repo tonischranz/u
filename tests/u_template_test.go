@@ -21,6 +21,8 @@ func TestHandleIndexServesEmbeddedTemplate(t *testing.T) {
 		`<link rel="manifest" href="/manifest.webmanifest">`,
 		`<tbody id="results"></tbody>`,
 		`<dialog id="character-dialog"`,
+		`<dialog id="age-dialog"`,
+		`https://esm.run/age-encryption`,
 		`/character/`,
 	} {
 		if !strings.Contains(rec.Body.String(), want) {

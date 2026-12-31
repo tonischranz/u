@@ -14,6 +14,7 @@
 		body { font-family: "Noto Sans", "Apple Color Emoji", "Noto Color Emoji" ; max-width: 72rem; margin: 2rem auto; padding: 0 1rem; background-color: #222; color: #eee; }
 		button {font-family: "Noto Sans", "Apple Color Emoji", "Noto Color Emoji" ; background:none; border: none; padding: none;color: #06c;}
 		input { width: 100%; padding: 12px; font-size: 16px; border: 2px solid #ccc; border-radius: 6px; box-sizing: border-box; background-color: #7772; color: #ddd; }
+		select { width: 100%; padding: 12px; font-size: 16px; border: 2px solid #ccc; border-radius: 6px; box-sizing: border-box; background-color: #444; color: #ddd; }
 		input:focus { outline: none; border-color: #0066cc; }
 		table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; }
 		th, td { text-align: left; border-bottom: 1px solid #666; }
@@ -25,6 +26,12 @@
 		.glyph-button:hover, .glyph-button:focus-visible { color: #69aefc; }
 		#character-dialog { width: min(42rem, calc(100% - 2rem)); height: min(42rem, calc(100% - 2rem)); padding: 0; border: 1px solid #555; border-radius: 10px; background: #171717; color: #eee; }
 		#character-dialog::backdrop { background: #000b; }
+		#age-dialog { width: min(28rem, calc(100% - 2rem)); padding: 0; border: 1px solid #555; border-radius: 10px; background: #171717; color: #eee; }
+		#age-dialog::backdrop { background: #000b; }
+		#age-form { padding: 1rem; }
+		#age-form label { display: block; margin-bottom: .5rem; }
+		#age-form input { margin-bottom: 1rem; }
+		#age-form button { padding: .5rem .75rem; cursor: pointer; }
 		.dialog-header { display: flex; align-items: center; justify-content: space-between; padding: .5rem 1rem; border-bottom: 1px solid #444; }
 		.dialog-header h2 { margin: .5rem 0; font-size: 1.1rem; }
 		#close-details { border: 0; background: none; color: inherit; font-size: 1.5rem; cursor: pointer; }
@@ -63,6 +70,7 @@
 			button.app {display: initial;font-size: 2em;}
 			button.glyph-button {display: initial;}
 			button#close-details {display: initial;}
+			#age-dialog button {display: initial;}
 		}
 		@media print {
 			button, #search { display: none; }
@@ -82,6 +90,7 @@
 			body { background-color: #eee; color: #111; }
 			input { border-color: #ccc; color: #333; }
 			#character-dialog { background: #fff; color: #111; }
+			#age-dialog { background: #fff; color: #111; }
 			p.wm {color: #bbb;}
 		}
 
@@ -173,6 +182,32 @@ ours, boat, baum, (U+)1F600,
 		<iframe id="character-frame" title="Character details"></iframe>
 	</dialog>
 
+	<dialog id="age-dialog" aria-labelledby="age-dialog-title">
+		<form id="age-form" method="dialog">
+			<h2 id="age-dialog-title">Decrypt age file</h2>
+			<p>The file and secret are processed in this page; this flow does not upload them.</p>
+			<label for="credential-kind">Credential type</label>
+			<select id="credential-kind">
+				<option value="openssh">OpenSSH private key</option>
+				<option value="age">Age identity or passphrase</option>
+			</select>
+			<div id="age-credential">
+				<label for="age-secret">Age identity or passphrase</label>
+				<input id="age-secret" type="password" autocomplete="off" required>
+			</div>
+			<div id="openssh-credential" hidden>
+				<label for="openssh-key">OpenSSH private key file (RSA or Ed25519)</label>
+				<input id="openssh-key" type="file">
+				<label for="openssh-passphrase">SSH key passphrase, if encrypted</label>
+				<input id="openssh-passphrase" type="password" autocomplete="off">
+			</div>
+			<div class="actions">
+				<button type="submit" value="cancel" formnovalidate>Cancel</button>
+				<button type="submit" value="decrypt">Decrypt</button>
+			</div>
+		</form>
+	</dialog>
+
 	
 
 	<p class="wm">
@@ -194,6 +229,14 @@ ours, boat, baum, (U+)1F600,
 		const table = tbody.closest('table');
 		const characterDialog = document.getElementById('character-dialog');
 		const characterFrame = document.getElementById('character-frame');
+		const ageDialog = document.getElementById('age-dialog');
+		const ageForm = document.getElementById('age-form');
+		const credentialKind = document.getElementById('credential-kind');
+		const ageCredential = document.getElementById('age-credential');
+		const openSSHCredential = document.getElementById('openssh-credential');
+		const ageSecret = document.getElementById('age-secret');
+		const openSSHKey = document.getElementById('openssh-key');
+		const openSSHPassphrase = document.getElementById('openssh-passphrase');
 		let timeout = null;
 		let requestId = 0;
 
@@ -256,6 +299,329 @@ ours, boat, baum, (U+)1F600,
 			to.appendChild(delbtn); 
 		}
 
+		function requestAgeSecret() {
+			return new Promise(resolve => {
+				ageDialog.returnValue = '';
+				credentialKind.value = 'age';
+				ageCredential.hidden = false;
+				openSSHCredential.hidden = true;
+				ageSecret.required = true;
+				openSSHKey.required = false;
+				openSSHKey.value = '';
+				openSSHPassphrase.value = '';
+				ageDialog.addEventListener('close', () => {
+					const secret = ageSecret.value;
+					const sshKey = openSSHKey.files[0] || null;
+					const sshPassphrase = openSSHPassphrase.value;
+					ageSecret.value = '';
+					openSSHKey.value = '';
+					openSSHPassphrase.value = '';
+					resolve(ageDialog.returnValue === 'decrypt'
+						? { kind: credentialKind.value, secret, sshKey, sshPassphrase }
+						: null);
+				}, { once: true });
+				ageDialog.showModal();
+				ageSecret.focus();
+			});
+		}
+
+		credentialKind.addEventListener('change', () => {
+			const usingOpenSSH = credentialKind.value === 'openssh';
+			ageCredential.hidden = usingOpenSSH;
+			openSSHCredential.hidden = !usingOpenSSH;
+			ageSecret.required = !usingOpenSSH;
+			openSSHKey.required = usingOpenSSH;
+		});
+
+		function sshReader(bytes) {
+			let offset = 0;
+			return {
+				read(length) {
+					if (!Number.isSafeInteger(length) || length < 0 || offset + length > bytes.length) {
+						throw new Error('Malformed OpenSSH private key.');
+					}
+					const value = bytes.subarray(offset, offset + length);
+					offset += length;
+					return value;
+				},
+				uint32() {
+					const value = this.read(4);
+					return new DataView(value.buffer, value.byteOffset, value.byteLength).getUint32(0);
+				},
+				string() {
+					const length = this.uint32();
+					if (length > 1 << 20) throw new Error('OpenSSH private key field is too large.');
+					return this.read(length);
+				},
+				get remaining() {
+					return bytes.length - offset;
+				}
+			};
+		}
+
+		function sshWireString(...fields) {
+			const encoded = [];
+			for (const field of fields) {
+				const length = new Uint8Array(4);
+				new DataView(length.buffer).setUint32(0, field.length);
+				encoded.push(length, field);
+			}
+			const output = new Uint8Array(encoded.reduce((size, field) => size + field.length, 0));
+			let offset = 0;
+			for (const field of encoded) {
+				output.set(field, offset);
+				offset += field.length;
+			}
+			return output;
+		}
+
+		function sshMPInt(value) {
+			let hex = value.toString(16);
+			if (hex.length % 2) hex = '0' + hex;
+			let bytes = hex ? Uint8Array.from(hex.match(/.{2}/g), byte => parseInt(byte, 16)) : new Uint8Array();
+			if (bytes.length && bytes[0] & 0x80) bytes = new Uint8Array([0, ...bytes]);
+			return bytes;
+		}
+
+		function bytesToBigInt(bytes) {
+			const hex = [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
+			return hex ? BigInt('0x' + hex) : 0n;
+		}
+
+		function bigIntToBytes(value) {
+			let hex = value.toString(16);
+			if (hex.length % 2) hex = '0' + hex;
+			return hex ? Uint8Array.from(hex.match(/.{2}/g), byte => parseInt(byte, 16)) : new Uint8Array([0]);
+		}
+
+		function base64URL(bytes) {
+			let binary = '';
+			for (const byte of bytes) binary += String.fromCharCode(byte);
+			return btoa(binary).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+		}
+
+		function bytesToBigIntLE(bytes) {
+			return bytesToBigInt(Uint8Array.from(bytes).reverse());
+		}
+
+		function bigIntToBytesLE(value, length) {
+			const bytes = bigIntToBytes(value);
+			const result = new Uint8Array(length);
+			for (let index = 0; index < Math.min(bytes.length, length); index++) {
+				result[index] = bytes[bytes.length - index - 1];
+			}
+			return result;
+		}
+
+		function modInverse(value, modulus) {
+			let a = ((value % modulus) + modulus) % modulus;
+			let b = modulus;
+			let x = 1n;
+			let y = 0n;
+			while (b !== 0n) {
+				const quotient = a / b;
+				[a, b] = [b, a % b];
+				[x, y] = [y, x - quotient * y];
+			}
+			if (a !== 1n) throw new Error('Invalid Ed25519 public key.');
+			return (x % modulus + modulus) % modulus;
+		}
+
+		function concatBytes(...values) {
+			const output = new Uint8Array(values.reduce((length, value) => length + value.length, 0));
+			let offset = 0;
+			for (const value of values) {
+				output.set(value, offset);
+				offset += value.length;
+			}
+			return output;
+		}
+
+		function decodeBase64(value) {
+			const padded = value.replace(/-/g, '+').replace(/_/g, '/')
+				.padEnd(Math.ceil(value.length / 4) * 4, '=');
+			return Uint8Array.from(atob(padded), char => char.charCodeAt(0));
+		}
+
+		async function createOpenSSHIdentity(keyFile, passphrase) {
+			const pem = await keyFile.text();
+			const match = pem.match(/-----BEGIN OPENSSH PRIVATE KEY-----\s*([\s\S]*?)\s*-----END OPENSSH PRIVATE KEY-----/);
+			if (!match) throw new Error('Choose a valid OPENSSH PRIVATE KEY file.');
+			const binary = atob(match[1].replace(/\s/g, ''));
+			const bytes = Uint8Array.from(binary, char => char.charCodeAt(0));
+			const magic = new TextEncoder().encode('openssh-key-v1\0');
+			if (bytes.length < magic.length || magic.some((byte, index) => bytes[index] !== byte)) {
+				throw new Error('Malformed OpenSSH private key.');
+			}
+
+			const outer = sshReader(bytes.subarray(magic.length));
+			const cipherName = new TextDecoder().decode(outer.string());
+			const kdfName = new TextDecoder().decode(outer.string());
+			const kdfOptions = outer.string();
+			const keyCount = outer.uint32();
+			const publicBlob = outer.string();
+			let privateBlob = outer.string();
+			if (outer.remaining !== 0 || keyCount !== 1) {
+				throw new Error('Only single-key OpenSSH files are supported.');
+			}
+
+			if (cipherName === 'none' && kdfName === 'none') {
+				if (kdfOptions.length !== 0) throw new Error('Malformed OpenSSH private key.');
+			} else if (cipherName === 'aes256-ctr' && kdfName === 'bcrypt') {
+				const kdf = sshReader(kdfOptions);
+				const salt = kdf.string();
+				const rounds = kdf.uint32();
+				if (kdf.remaining !== 0 || rounds < 1 || rounds > 1000) {
+					throw new Error('Unsupported or excessive OpenSSH key derivation cost.');
+				}
+				if (!passphrase) throw new Error('This OpenSSH key needs its SSH passphrase.');
+				const { pbkdf } = await import('https://esm.run/bcrypt-pbkdf');
+				const password = new TextEncoder().encode(passphrase);
+				const keyAndIV = new Uint8Array(48);
+				pbkdf(password, password.length, salt, salt.length, keyAndIV, keyAndIV.length, rounds);
+				const aesKey = await crypto.subtle.importKey('raw', keyAndIV.subarray(0, 32), 'AES-CTR', false, ['decrypt']);
+				privateBlob = new Uint8Array(await crypto.subtle.decrypt({
+					name: 'AES-CTR',
+					counter: keyAndIV.subarray(32),
+					length: 128
+				}, aesKey, privateBlob));
+			} else {
+				throw new Error('This OpenSSH key uses an unsupported cipher or KDF.');
+			}
+
+			const privateReader = sshReader(privateBlob);
+			if (privateReader.uint32() !== privateReader.uint32()) {
+				throw new Error('Incorrect SSH key passphrase or damaged private key.');
+			}
+			const type = new TextDecoder().decode(privateReader.string());
+			const publicReader = sshReader(publicBlob);
+			const publicType = new TextDecoder().decode(publicReader.string());
+			if (type !== publicType) throw new Error('OpenSSH public and private key types do not match.');
+			let identity;
+
+			if (type === 'ssh-ed25519') {
+				const publicKey = privateReader.string();
+				const privateKey = privateReader.string();
+				const outerPublicKey = publicReader.string();
+				if (publicReader.remaining !== 0 || publicKey.length !== 32 || outerPublicKey.length !== 32 ||
+					privateKey.length !== 64 || publicKey.some((byte, index) =>
+						byte !== outerPublicKey[index] || byte !== privateKey[index + 32])) {
+					throw new Error('Malformed Ed25519 OpenSSH private key.');
+				}
+				identity = { type, publicKey, seed: privateKey.slice(0, 32) };
+			} else if (type === 'ssh-rsa') {
+				const n = bytesToBigInt(privateReader.string());
+				const e = bytesToBigInt(privateReader.string());
+				const d = bytesToBigInt(privateReader.string());
+				const iqmp = bytesToBigInt(privateReader.string());
+				const p = bytesToBigInt(privateReader.string());
+				const q = bytesToBigInt(privateReader.string());
+				const publicE = bytesToBigInt(publicReader.string());
+				const publicN = bytesToBigInt(publicReader.string());
+				if (publicReader.remaining !== 0 || n !== publicN || e !== publicE || n.toString(2).length < 2048) {
+					throw new Error('Malformed or undersized RSA OpenSSH private key.');
+				}
+				identity = { type, n, e, d, p, q, iqmp };
+			} else {
+				throw new Error('Only RSA and Ed25519 OpenSSH keys are supported.');
+			}
+
+			privateReader.string();
+			for (let padding = 1; privateReader.remaining > 0; padding++) {
+				if (privateReader.read(1)[0] !== padding) throw new Error('Malformed OpenSSH private key padding.');
+			}
+
+			const publicWire = type === 'ssh-ed25519'
+				? sshWireString(new TextEncoder().encode(type), identity.publicKey)
+				: sshWireString(new TextEncoder().encode(type), sshMPInt(identity.e), sshMPInt(identity.n));
+			const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', publicWire));
+			const fingerprint = btoa(String.fromCharCode(...digest.subarray(0, 4))).replace(/=+$/, '');
+
+			if (type === 'ssh-rsa') {
+				const rsaKey = await crypto.subtle.importKey('jwk', {
+					kty: 'RSA',
+					n: base64URL(bigIntToBytes(identity.n)),
+					e: base64URL(bigIntToBytes(identity.e)),
+					d: base64URL(bigIntToBytes(identity.d)),
+					p: base64URL(bigIntToBytes(identity.p)),
+					q: base64URL(bigIntToBytes(identity.q)),
+					dp: base64URL(bigIntToBytes(identity.d % (identity.p - 1n))),
+					dq: base64URL(bigIntToBytes(identity.d % (identity.q - 1n))),
+					qi: base64URL(bigIntToBytes(identity.iqmp)),
+					alg: 'RSA-OAEP-256',
+					key_ops: ['decrypt'],
+					ext: true
+				}, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
+				return {
+					async unwrapFileKey(stanzas) {
+						for (const stanza of stanzas) {
+							if (stanza.args[0] !== 'ssh-rsa') continue;
+							if (stanza.args.length !== 2) throw new Error('Malformed SSH RSA recipient stanza.');
+							if (stanza.args[1] !== fingerprint) continue;
+							try {
+								return new Uint8Array(await crypto.subtle.decrypt({
+									name: 'RSA-OAEP',
+									label: new TextEncoder().encode('age-encryption.org/v1/ssh-rsa')
+								}, rsaKey, stanza.body));
+							} catch (error) {
+								if (!(error instanceof DOMException)) throw error;
+							}
+						}
+						return null;
+					}
+				};
+			}
+
+			const { x25519 } = await import('https://esm.run/@noble/curves/ed25519');
+			const [{ hkdf }, { sha256 }, { chacha20poly1305 }] = await Promise.all([
+				import('https://esm.run/@noble/hashes/hkdf'),
+				import('https://esm.run/@noble/hashes/sha2'),
+				import('https://esm.run/@noble/ciphers/chacha')
+			]);
+			const yBytes = Uint8Array.from(identity.publicKey);
+			yBytes[31] &= 0x7f;
+			const y = bytesToBigIntLE(yBytes);
+			const field = (1n << 255n) - 19n;
+			if (y >= field) throw new Error('Invalid Ed25519 public key.');
+			const montgomeryPublic = bigIntToBytesLE(
+				((1n + y) * modInverse(1n - y, field)) % field,
+				32
+			);
+			const secretHash = new Uint8Array(await crypto.subtle.digest('SHA-512', identity.seed));
+			const secretScalar = secretHash.subarray(0, 32);
+			const ourPublicKey = x25519.getPublicKey(secretScalar);
+			const sshEd25519Label = new TextEncoder().encode('age-encryption.org/v1/ssh-ed25519');
+			const tweak = hkdf(sha256, new Uint8Array(), publicWire, sshEd25519Label, 32);
+
+			return {
+				async unwrapFileKey(stanzas) {
+					for (const stanza of stanzas) {
+						if (stanza.args[0] !== 'ssh-ed25519') continue;
+						if (stanza.args.length !== 3) throw new Error('Malformed SSH Ed25519 recipient stanza.');
+						if (stanza.args[1] !== fingerprint) continue;
+						const ephemeralPublic = decodeBase64(stanza.args[2]);
+						if (ephemeralPublic.length !== 32) throw new Error('Malformed SSH Ed25519 recipient stanza.');
+						const sharedSecret = x25519.getSharedSecret(secretScalar, ephemeralPublic);
+						const tweakedSecret = x25519.getSharedSecret(tweak, sharedSecret);
+						const salt = concatBytes(ephemeralPublic, montgomeryPublic);
+						const wrappingKey = hkdf(sha256, tweakedSecret, salt, sshEd25519Label, 32);
+						try {
+							return chacha20poly1305(wrappingKey, new Uint8Array(12)).decrypt(stanza.body);
+						} catch {
+							throw new Error('Could not decrypt the SSH Ed25519 recipient stanza.');
+						}
+					}
+					return null;
+				}
+			};
+		}
+
+		function showFileMessage(message) {
+			const card = document.createElement('div');
+			card.textContent = message;
+			msgc.appendChild(card);
+		}
+
 		function 㔛() {	alert(0) }
 
 		addb.addEventListener('click', e => {
@@ -266,17 +632,80 @@ ours, boat, baum, (U+)1F600,
 			files.click()
 		})
 
-		files.addEventListener('change', e => {
-			console.log('File add', {e})
-			for (let f of e.target.files) {
-				console.log('file', {f});
-				let cln = document.createElement('div');
-				let img = document.createElement('img');
-				cln.appendChild(img);
-				img.src = URL.createObjectURL(f);
-				appendBtn(cln)
-				msgc.appendChild(cln);
+		files.addEventListener('change', async e => {
+			const selectedFiles = [...e.target.files];
+			const ageFiles = selectedFiles.filter(file => file.name.toLowerCase().endsWith('.age'));
+			let decrypter = null;
+			let armor = null;
+			if (ageFiles.length > 0) {
+				try {
+					const age = await import('https://esm.run/age-encryption');
+					armor = age.armor;
+					const credential = await requestAgeSecret();
+					if (credential !== null) {
+						decrypter = new age.Decrypter();
+						if (credential.kind === 'openssh') {
+							decrypter.addIdentity(await createOpenSSHIdentity(
+								credential.sshKey,
+								credential.sshPassphrase
+							));
+						} else if (/^AGE-SECRET-KEY-(?:PQ-)?1/i.test(credential.secret)) {
+							decrypter.addIdentity(credential.secret);
+						} else {
+							decrypter.addPassphrase(credential.secret);
+						}
+					}
+				} catch (error) {
+					showFileMessage('Unable to prepare age decryption: ' + error.message);
+				}
 			}
+
+			for (const file of selectedFiles) {
+				if (file.name.toLowerCase().endsWith('.age')) {
+					if (!decrypter) continue;
+
+					const card = document.createElement('div');
+					card.textContent = 'Decrypting ' + file.name + '…';
+					msgc.appendChild(card);
+					let downloadURL = null;
+					appendBtn(card, '❌', () => {
+						if (downloadURL) URL.revokeObjectURL(downloadURL);
+						card.remove();
+					});
+					try {
+						const prefix = await file.slice(0, 40).text();
+						const ciphertext = prefix.startsWith('-----BEGIN AGE ENCRYPTED FILE-----')
+							? armor.decode(await file.text())
+							: file.stream();
+						const plaintext = await decrypter.decrypt(ciphertext);
+						const blob = plaintext instanceof Uint8Array
+							? new Blob([plaintext])
+							: await new Response(plaintext).blob();
+						downloadURL = URL.createObjectURL(blob);
+						const link = document.createElement('a');
+						link.href = downloadURL;
+						link.download = file.name.replace(/\.age$/i, '') || 'decrypted-file';
+						link.textContent = 'Download ' + link.download;
+						card.replaceChildren(link);
+						appendBtn(card, '❌', () => {
+							URL.revokeObjectURL(downloadURL);
+							card.remove();
+						});
+					} catch (error) {
+						card.textContent = 'Could not decrypt ' + file.name + ': ' + error.message;
+						appendBtn(card);
+					}
+					continue;
+				}
+
+				const card = document.createElement('div');
+				const img = document.createElement('img');
+				card.appendChild(img);
+				img.src = URL.createObjectURL(file);
+				appendBtn(card);
+				msgc.appendChild(card);
+			}
+			files.value = '';
 		})
 
 		document.addEventListener('keydown', e => {
